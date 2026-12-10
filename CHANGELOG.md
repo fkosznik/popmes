@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tablica zadań ma trzy kolumny: do zrobienia, w trakcie i zrobione. Kartę można przypisać osobie i przeciągnąć między kolumnami.
 - Program nie tworzy przykładowego katalogu, surowców ani zamówień demonstracyjnych. Oferta i stany są tylko w bazie.
 - Import zamówienia Shopera po numerze zatwierdza je od razu: wolne opakowania schodzą z magazynu, a brak idzie na produkcję. Drugi odczyt zatwierdzonego zamówienia nie zmienia ilości.
 - Zamówienie ze Shopera dostaje numer sklepu z końcówką -S, na przykład 1001-S. Popcorn z logo dostaje końcówkę -L, na przykład 1001-L, i czeka w zakładce Logo na akceptację. Mail zostaje po stronie sklepu.
