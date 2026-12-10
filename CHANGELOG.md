@@ -7,6 +7,7 @@
 - pypdf jest podniesiony do 6.21.4, bo audyt zależności zgłaszał podatności w 6.21.2.
 - Obraz strony bierze nginx z Alpine, bo pakiet z nginx.org zostaje przy podatnej wersji 1.28.3-r1.
 - Test przeglądarki grafiki wraca z katalogu na listę zamówień i zakłada wariant z etykietą. Test zgłoszenia produkcji sam tworzy otwarte zlecenie i zamyka szczegóły zamówienia, bo świeża baza nie ma już zamówień demonstracyjnych, a otwarta szuflada zasłania menu.
+- Próba odtworzenia z rolami sama zakłada zwykły stan magazynu. Świeża baza nie ma już przykładowego katalogu, więc ćwiczenie nie miało czego zapisać.
 
 Kolejne zmiany trafiają tutaj, zanim dostaną numer wydania.
 
