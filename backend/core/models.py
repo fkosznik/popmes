@@ -97,7 +97,11 @@ class Order(models.Model):
 
     @property
     def number(self):
-        return f"ZAM-{timezone.localtime(self.created_at).year}-{self.pk:05d}"
+        logo = any(item.custom_label for item in self.items.all())
+        if self.source == "shoper" and str(self.external_id).isdigit():
+            return f"{self.external_id}-L" if logo else f"{self.external_id}-S"
+        base = f"ZAM-{timezone.localtime(self.created_at).year}-{self.pk:05d}"
+        return f"{base}-L" if logo else base
 
 
 class Item(models.Model):

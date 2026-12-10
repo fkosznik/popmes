@@ -1970,6 +1970,12 @@ def order_summary_from_query(qs):
         "overdue": qs.filter(active_q, due_at__lt=timezone.now()).values("pk").distinct().count(),
         "production_remaining": int(totals["production"] or 0),
         "packing_remaining": int(totals["packing"] or 0),
+        "logo_pending": qs.filter(
+            confirmed_at__isnull=True, items__custom_label=True
+        )
+        .values("pk")
+        .distinct()
+        .count(),
     }
 
 
@@ -1992,6 +1998,18 @@ def select_orders(user, params):
     scope = params.get("orders_scope") or "page"
     if scope == "none":
         return [], summary, {"limit": 0, "offset": 0, "count": summary["orders"]}
+    if scope == "logo":
+        logo = (
+            qs.filter(items__custom_label=True)
+            .distinct()
+            .order_by(F("confirmed_at").asc(nulls_first=True), "-id")
+        )
+        ids = list(logo.values_list("pk", flat=True)[:100])
+        return load_order_page(ids), summary, {
+            "limit": 100,
+            "offset": 0,
+            "count": logo.count(),
+        }
     if scope == "upcoming":
         active_q = status_filter_q("producing") | status_filter_q("awaiting_shipment")
         upcoming = qs.filter(active_q).order_by(F("due_at").asc(nulls_last=True), "id")

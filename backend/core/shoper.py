@@ -370,12 +370,31 @@ def _apply(user, order, number, remote, pairs):
     return _confirm_imported(order, user, remote)
 
 
+def _has_logo(order):
+    return any(item.custom_label for item in order.items.all())
+
+
 def _confirm_imported(order, user, remote):
     if not order.due_at:
         order.due_at = remote.get("due") or (timezone.now() + timedelta(days=2))
     order.internal_notes = (order.internal_notes or "").replace(
         "Szkic ze sklepu. Niezatwierdzony.", "Ze sklepu."
     )
+    if _has_logo(order):
+        if "Czeka na akceptację logo." not in (order.internal_notes or ""):
+            note = (order.internal_notes or "").strip()
+            order.internal_notes = (
+                note + "\n" if note else ""
+            ) + "Czeka na akceptację logo."
+            s.event(
+                order,
+                user,
+                "Zapytanie z logo czeka na akceptację",
+                source="shoper",
+                external_id=order.external_id,
+            )
+        order.save()
+        return order
     order.save()
     if not order.confirmed_at:
         s.confirm(order, user)
@@ -431,5 +450,7 @@ def _result(order, created, applied, differences, freshly_confirmed=False):
         "freshly_confirmed": freshly_confirmed,
         "allocated": sum(item.allocated for item in items),
         "to_produce": sum(s.to_produce(item) for item in items),
+        "awaiting_acceptance": any(item.custom_label for item in items)
+        and order.confirmed_at is None,
         "differences": differences,
     }

@@ -1689,6 +1689,7 @@ class FlowTests(TestCase):
         self.assertIsNotNone(order.confirmed_at)
         self.assertEqual(order.source, "shoper")
         self.assertEqual(order.external_id, "317")
+        self.assertEqual(order.number, "317-S")
         self.assertEqual(order.tasks.filter(kind="production").count(), 1)
         item = order.items.get()
         self.assertEqual((item.variant_id, item.quantity, item.allocated, item.produced), (self.variant.pk, 8, 0, 0))
@@ -1712,6 +1713,31 @@ class FlowTests(TestCase):
         self.assertEqual(second.json()["differences"][0]["before"], 8)
         self.assertEqual(second.json()["differences"][0]["after"], 10)
         self.assertEqual(order.tasks.filter(kind="production").count(), 1)
+
+    def test_logo_shop_order_waits_for_acceptance(self):
+        self.variant.custom_label = True
+        self.variant.shoper_stock_id = "181"
+        self.variant.save()
+        with patch("core.shoper.fetch_shop_order", return_value=self.shop_order("4")):
+            response = self.post("orders/import/shoper/", {"number": "317"})
+        body = response.json()
+        order = Order.objects.get(pk=body["id"])
+        self.assertEqual(order.number, "317-L")
+        self.assertTrue(body["awaiting_acceptance"])
+        self.assertIsNone(order.confirmed_at)
+        self.assertEqual(order.tasks.count(), 0)
+        self.assertIn("Czeka na akceptację logo.", order.internal_notes)
+        accepted = self.post(f"orders/{order.pk}/confirm/")
+        self.assertEqual(accepted.status_code, 200)
+        order.refresh_from_db()
+        self.assertIsNotNone(order.confirmed_at)
+        self.assertEqual(order.tasks.filter(kind="production").count(), 1)
+        state = self.client.get("/api/state/?orders_scope=logo")
+        numbers = [row["number"] for row in state.json()["orders"]]
+        self.assertIn("317-L", numbers)
+        manual = self.order(quantity=2, custom=True, confirm=False)
+        self.assertTrue(manual.number.endswith("-L"))
+        self.assertTrue(manual.number.startswith("ZAM-"))
 
     def test_import_allocates_stock_and_produces_the_rest(self):
         self.variant.shoper_stock_id = "181"
