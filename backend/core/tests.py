@@ -1932,7 +1932,7 @@ class FlowTests(TestCase):
         order.save(update_fields=["internal_notes"])
         with patch(
             "core.shoper.fetch_shop_order",
-            return_value=self.shop_order(product="8001", stock="9001", code="SKU-TEST"),
+            return_value=self.shop_order(product="93", stock="", code="93"),
         ):
             response = self.post("orders/import/shoper/", {"number": "317"})
         self.assertEqual(response.json()["id"], order.pk)
