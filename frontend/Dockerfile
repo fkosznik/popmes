@@ -5,9 +5,14 @@ RUN npm ci
 COPY . .
 RUN npm run build
 FROM nginx:1.28-alpine
-# nginx:1.28-alpine ships OpenSSL 3.5.5 (CVE-2026-31789), brotli 1.2.0
-# (CVE-2026-111497) and nginx 1.28.3-r1 (CVE-2026-113425 and related).
-RUN apk upgrade --no-cache libcrypto3 libssl3 brotli-libs nginx
+# The base image installs nginx from nginx.org, so `apk upgrade` never sees
+# Alpine's patched build. Install that package, then put the image's own
+# nginx.conf back: it loads conf.d inside http, which the HTTPS overlay uses.
+RUN cp /etc/nginx/nginx.conf /tmp/nginx.origin.conf \
+ && apk upgrade --no-cache libcrypto3 libssl3 brotli-libs \
+ && apk add --no-cache --upgrade nginx \
+ && cp /tmp/nginx.origin.conf /etc/nginx/nginx.conf \
+ && apk info -e 'nginx>=1.28.3-r8'
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
