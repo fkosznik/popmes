@@ -928,6 +928,24 @@ td.order-products {
 .toolbar-panel {
   margin-bottom: 22px;
 }
+.shop-import {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.shop-import .field {
+  margin: 0;
+  flex: 1;
+  max-width: 280px;
+}
+.shop-note {
+  margin: 0;
+  padding: 12px 22px 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
 .toolbar-panel .toolbar {
   border: 0;
 }
@@ -1941,6 +1959,13 @@ footer span:last-child {
   }
   .page-heading > .primary {
     align-self: stretch;
+  }
+  .shop-import {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .shop-import .field {
+    max-width: none;
   }
   .metrics {
     grid-template-columns: 1fr 1fr;

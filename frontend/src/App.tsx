@@ -410,6 +410,7 @@ export default function App() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
+    [shopNotice, setShopNotice] = useState(""),
     [offline, setOffline] = useState(false),
     [mobile, setMobile] = useState(false),
     [users, setUsers] = useState<User[]>([]);
@@ -693,6 +694,64 @@ export default function App() {
       mutationLock.current = false;
     }
   };
+  async function importShopOrder(number: string) {
+    const trimmed = number.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      setError("Podaj numer zamówienia Shopera.");
+      return;
+    }
+    if (mutationLock.current) return;
+    mutationLock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{
+        id: number;
+        number: string;
+        created: boolean;
+        applied: boolean;
+        differences: {
+          kind: string;
+          name: string;
+          sku: string;
+          before: number;
+          after: number;
+        }[];
+      }>("orders/import/shoper/", { number: trimmed });
+      const changes = result.differences
+        .map((row) => {
+          const label = row.name || row.sku;
+          if (row.kind === "added") return `${label}: nowa ilość ${row.after}`;
+          if (row.kind === "removed")
+            return `${label}: było ${row.before}, w sklepie brak`;
+          return `${label}: ${row.before} → ${row.after}`;
+        })
+        .join("; ");
+      if (result.created) {
+        setShopNotice(
+          `Szkic ${result.number} ze sklepu. Niezatwierdzony, magazyn bez zmian.`,
+        );
+      } else if (result.applied && changes) {
+        setShopNotice(`Zaktualizowano szkic ${result.number}. ${changes}`);
+      } else if (!result.applied && changes) {
+        setShopNotice(
+          `${result.number} bez zmian w POPMES. W sklepie inne ilości: ${changes}`,
+        );
+      } else {
+        setShopNotice(
+          `${result.number} jest już w POPMES. Ilości bez zmian. Magazyn bez zmian.`,
+        );
+      }
+      setToast("Pobrano zamówienie ze sklepu");
+      setSelected(result.id);
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+      mutationLock.current = false;
+    }
+  }
   function toggleAppearance() {
     if (!user) return;
     const next = user.appearance === "dark" ? "light" : "dark";
@@ -1905,6 +1964,35 @@ export default function App() {
               )}
               {page === "orders" && (
                 <section className="panel">
+                  {can("sales", "manager") && (
+                    <form
+                      className="shop-import"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const data = new FormData(e.currentTarget);
+                        void importShopOrder(String(data.get("number") || ""));
+                      }}
+                    >
+                      <label className="field">
+                        <span>Numer zamówienia Shopera</span>
+                        <input
+                          name="number"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="np. 317"
+                          aria-label="Numer zamówienia Shopera"
+                        />
+                      </label>
+                      <button className="primary" type="submit" disabled={busy}>
+                        Pobierz szkic
+                      </button>
+                    </form>
+                  )}
+                  {shopNotice && (
+                    <p className="shop-note" role="status">
+                      {shopNotice}
+                    </p>
+                  )}
                   <Toolbar
                     query={query}
                     setQuery={setQuery}
