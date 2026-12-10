@@ -20,7 +20,7 @@ Logowanie i role, katalog/klienci/zespół, szkice, automatyczne zlecenia, czę�
 - Snapshot obejmuje całą historię zamówień. Dla większej instalacji należy dodać paginację, filtry serwerowe i optymalizację zapytań.
 - Limit logowania DRF jest podstawowy i liczony lokalnie w procesie. Publiczne wdrożenie warto uzupełnić o wspólny limiter reverse proxy lub cache.
 
-Receptury tworzysz przy wariancie w katalogu. Zgłoszenie produkcji zmniejsza stan składników. Surowiec może mieć dostawcę. Kliknięcie surowca albo produktu otwiera szczegóły; nazwę, kategorię i dostawcę zmieniasz w edycji. Gotowy popcorn edytujesz w katalogu. Nowe zamówienia Shopera są pobierane i zatwierdzane. Status nie wraca jeszcze do sklepu. Partie surowców, zestawy, planowanie wsadów, InvenTree, MQTT oraz fizyczna waga/czujnik nie należą do tej implementacji.
+Receptury tworzysz przy wariancie w katalogu. Zgłoszenie produkcji zmniejsza stan składników. Surowiec może mieć dostawcę. Kliknięcie surowca albo produktu otwiera szczegóły; nazwę, kategorię i dostawcę zmieniasz w edycji. Gotowy popcorn edytujesz w katalogu. Nowe zamówienia Shopera są pobierane i zatwierdzane. Numer to numer sklepu z końcówką -S. Popcorn z logo dostaje końcówkę -L i czeka na akceptację w zakładce Logo. Status nie wraca jeszcze do sklepu. Partie surowców, zestawy, planowanie wsadów, InvenTree, MQTT oraz fizyczna waga/czujnik nie należą do tej implementacji.
 
 ## Weryfikacja
 
