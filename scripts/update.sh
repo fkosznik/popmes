@@ -250,7 +250,7 @@ if ! docker compose "${COMPOSE_ARGS[@]}" build; then
   exit 1
 fi
 echo "Stopping the backend so backup and migrations see a quiet database."
-docker compose "${COMPOSE_ARGS[@]}" stop backend
+docker compose "${COMPOSE_ARGS[@]}" stop backend shop-import
 if ! POPMES_KEEP_BACKEND_STOPPED=1 POPMES_LOCK_HELD=1 bash scripts/backup.sh; then
   echo "Backup failed. The backend is still stopped. No migration was started." >&2
   restore_hint
