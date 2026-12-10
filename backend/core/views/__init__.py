@@ -20,6 +20,7 @@ __all__ = [
     "restore_customer",
     "undo_last",
     "save_order",
+    "import_shoper_order",
     "detail",
     "order_action",
     "task_action",
@@ -70,6 +71,7 @@ from core.views.catalog import restore_variant
 from core.views.catalog import restore_customer
 from core.views.catalog import undo_last
 from core.views.orders import save_order
+from core.views.orders import import_shoper_order
 from core.views.orders import detail
 from core.views.orders import order_action
 from core.views.orders import task_action

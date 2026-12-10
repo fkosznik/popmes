@@ -17,6 +17,7 @@ urlpatterns = [
     path("api/undo/", v.undo_last),
     path("api/catalog/<str:kind>/", v.catalog),
     path("api/orders/save/", v.save_order),
+    path("api/orders/import/shoper/", v.import_shoper_order),
     path("api/orders/<int:pk>/", v.detail),
     path("api/orders/<int:pk>/<str:action>/", v.order_action),
     path("api/tasks/<int:pk>/<str:action>/", v.task_action),
