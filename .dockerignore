@@ -4,6 +4,17 @@ backups
 updates
 .env
 **/.env
+**/.env.*
+!**/.env.example
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.pem
+**/*.dump
+**/*.backup
+**/secrets
+**/dumps
+**/private
 **/__pycache__
 **/*.pyc
 **/*.sqlite3

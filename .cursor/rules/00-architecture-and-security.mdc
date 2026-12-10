@@ -1,0 +1,42 @@
+---
+description: Uniwersalny POPMES, ochrona danych i bezpieczne publikowanie
+alwaysApply: true
+---
+
+# Architektura i ochrona danych
+
+POPMES jest uniwersalnym systemem MES. Kod nie zależy od jednego przedsiębiorstwa, jego produktów, klientów, dostawców, receptur ani infrastruktury.
+
+Rozdzielaj trzy warstwy:
+
+1. Uniwersalny kod i neutralne szablony. Tylko to trafia do publicznego repozytorium.
+2. Konfiguracja konkretnej instalacji, lokalnie, poza Git.
+3. Dane biznesowe w bazie tej instalacji, tworzone przez interfejs, autoryzowane API albo kontrolowany import.
+
+## Repozytorium
+
+Do Git mogą iść kod, modele, migracje struktury bez danych firm, API, testy na danych syntetycznych, dokumentacja techniczna, obrazy i skrypty instalacji oraz szablony z pustymi sekretami.
+
+Nie publikuj w commitach, branchach, tagach, pull requestach, issues, logach CI ani artefaktach: nazw firm, katalogów, SKU, receptur, cen, klientów, dostawców, zamówień, stanów, etykiet, zrzutów z danymi, domen wdrożenia, adresów IP, hostów, VPN, kluczy, tokenów, haseł, plików `.env` z wartościami, kopii bazy, backupów, eksportów ani logów produkcyjnych.
+
+Szablony używają `example.com`, `example.invalid` albo localhost. Test odtwarzający błąd dostaje minimalny syntetyczny przykład, nie wycinka produkcji.
+
+Funkcja wynikająca z jednej firmy jest uniwersalnym mechanizmem. Konkretne wartości zostają w konfiguracji albo w bazie. Nie twórz forka kodu dla jednego wdrożenia. Aktualizacja zmienia kod i migracje, a nie nadpisuje `.env`, sekretów, katalogu, receptur, zamówień, stanów, użytkowników, załączników ani wolumenów.
+
+## Przed commitem i pushem
+
+Sprawdź status, diff i diff z indeksu. Dodawaj wskazane pliki, nie cały katalog. Odpal `bash scripts/scan-secrets.sh` oraz testy, których zmiana dotyczy. Opis commita ma być neutralny.
+
+Nie rób push, force-push ani wdrożenia produkcyjnego bez wyraźnej zgody. Przed wdrożeniem ma być aktualny backup, zgodna migracja i znany sposób cofnięcia kodu. Cofnięcie kodu nie cofa migracji ani bazy.
+
+Hooki są w `scripts/hooks/`. Lokalnie: `git config core.hooksPath scripts/hooks`. CI i tak uruchamia gitleaks oraz `scripts/scan-secrets.sh`.
+
+Prywatna lista nazw firmy zostaje poza repozytorium. Publiczny skan nie wypisuje znalezionych sekretów ani nazw produktów.
+
+## Gdy dane już weszły do Git
+
+Zatrzymaj publikację, oceń zakres i przygotuj plan. Nie wklejaj znalezionych wartości do raportu. Sekret trzeba wymienić. Historii nie przepisuj i nie rób force-push bez osobnej zgody.
+
+Nie przenoś działających danych na nowe ścieżki tylko dlatego, że układ katalogów na serwerze różni się od propozycji. Taką migrację rób osobno.
+
+Szczegóły jednej instalacji zapisuj w pliku lokalnym poza repozytorium, z ograniczonym dostępem. `.cursorignore` nie zastępuje uprawnień systemu.
