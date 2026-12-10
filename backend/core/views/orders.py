@@ -132,6 +132,18 @@ def save_order(request):
     return {"id": order.pk}
 
 
+@api_view(["POST"])
+@mutation
+def import_shoper_order(request):
+    s.permit(request.user, "sales", "manager")
+    number = str(request.data.get("number") or "").strip()
+    if not number.isdigit():
+        raise ValidationError("Podaj numer zamówienia Shopera.")
+    from core.shoper import import_shop_order
+
+    return import_shop_order(request.user, number)
+
+
 
 @api_view(["GET"])
 def detail(request, pk):
@@ -278,6 +290,12 @@ def task_action(request, pk, action):
         raise ValidationError("Nieznana czynność.")
     return {"ok": True}
 
+
+@api_view(["POST"])
+@mutation
+def production_report_product(request):
+    s.permit(request.user, "production", "manager")
+    return s.production_report_product(request.user, request.data)
 
 
 @api_view(["POST"])

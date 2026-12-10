@@ -106,6 +106,14 @@ function produceLeft(item?: { quantity: number; allocated?: number; produced: nu
   if (!item) return 0;
   return Math.max(0, item.quantity - (item.allocated || 0) - item.produced);
 }
+function orderCountLabel(count: number) {
+  if (count === 1) return "1 zamówienie";
+  const last = count % 10;
+  const lastTwo = count % 100;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14))
+    return `${count} zamówienia`;
+  return `${count} zamówień`;
+}
 function ingredientLabel(count: number) {
   if (count === 1) return "1 składnik";
   const last = count % 10;
@@ -224,6 +232,102 @@ function groupShipping(tasks: Task[]) {
           : "ready";
     return { head, items, blockers, status };
   });
+}
+type ProductionCard = {
+  key: string;
+  tasks: Task[];
+  head: Task;
+  produced: number;
+  left: number;
+  allocated: number;
+  orders: string[];
+  customers: string[];
+  blockers: string[];
+  status: string;
+  active: boolean;
+  open: number;
+  work_seconds: number;
+  workers: string[];
+  urgent: boolean;
+  due_at: string | null;
+};
+function groupProduction(tasks: Task[]): ProductionCard[] {
+  const map = new Map<string, Task[]>();
+  for (const task of tasks) {
+    if (task.kind !== "production") continue;
+    const item = task.item;
+    const key = item
+      ? `${item.variant_id}:${item.custom_label ? 1 : 0}:${item.weight_g}`
+      : `legacy-${task.id}`;
+    const list = map.get(key) || [];
+    list.push(task);
+    map.set(key, list);
+  }
+  return [...map.entries()]
+    .map(([key, group]) => {
+      const ordered = [...group].sort((a, b) => {
+        const ad = a.due_at || "";
+        const bd = b.due_at || "";
+        if (ad !== bd) return ad < bd ? -1 : 1;
+        return a.order_id - b.order_id;
+      });
+      const head = ordered[0];
+      const produced = group.reduce(
+        (sum, task) => sum + (task.item?.produced || 0),
+        0,
+      );
+      const left = group.reduce(
+        (sum, task) => sum + produceLeft(task.item),
+        0,
+      );
+      const allocated = group.reduce(
+        (sum, task) => sum + (task.item?.allocated || 0),
+        0,
+      );
+      const blockers = [...new Set(group.flatMap((task) => task.blockers))];
+      const open = group.filter(
+        (task) => produceLeft(task.item) > 0 && task.blockers.length === 0,
+      ).length;
+      const active = group.some((task) => task.active);
+      const done = group.every(
+        (task) => task.status === "done" || produceLeft(task.item) === 0,
+      );
+      const status = done
+        ? "done"
+        : open === 0 && blockers.length
+          ? "blocked"
+          : active
+            ? "in_progress"
+            : open
+              ? "ready"
+              : "waiting";
+      return {
+        key,
+        tasks: ordered,
+        head,
+        produced,
+        left,
+        allocated,
+        orders: [...new Set(group.map((task) => task.order_number))],
+        customers: [
+          ...new Set(
+            group.map((task) => task.customer_name || "").filter(Boolean),
+          ),
+        ],
+        blockers,
+        status,
+        active,
+        open,
+        work_seconds: group.reduce((sum, task) => sum + task.work_seconds, 0),
+        workers: [...new Set(group.flatMap((task) => task.workers))],
+        urgent: group.some((task) => task.priority === "urgent"),
+        due_at: head.due_at,
+      };
+    })
+    .sort((a, b) => {
+      if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+      return (a.due_at || "").localeCompare(b.due_at || "");
+    });
 }
 const kg = (g: string | number) => fmt.format(Number(g) / 1000) + " kg";
 const clock = { lang: "pl" as Lang, zone: "Europe/Warsaw" };
@@ -379,6 +483,12 @@ type ModalState = {
   supplier?: Supplier;
   entity?: Product | Variant | Customer | User;
   catalog?: string;
+  productReport?: {
+    variant_id: number;
+    custom_label: boolean;
+    units: number;
+    orders: number;
+  };
 };
 type Focus =
   | { kind: "stock"; id: number }
@@ -410,6 +520,7 @@ export default function App() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
+    [shopNotice, setShopNotice] = useState(""),
     [offline, setOffline] = useState(false),
     [mobile, setMobile] = useState(false),
     [users, setUsers] = useState<User[]>([]);
@@ -464,7 +575,9 @@ export default function App() {
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (page === "dashboard") params.set("orders_scope", "upcoming");
-    else if (page === "orders") {
+    else if (page === "logo") {
+      params.set("orders_scope", "logo");
+    } else if (page === "orders") {
       params.set("orders_scope", "page");
       params.set("orders_limit", "50");
       params.set("orders_offset", String(ordersOffset));
@@ -693,6 +806,91 @@ export default function App() {
       mutationLock.current = false;
     }
   };
+  const runGroup = async (group: Task[], name: "start" | "pause") => {
+    const chosen = group.filter((task) =>
+      name === "pause"
+        ? task.active
+        : task.status !== "done" && task.blockers.length === 0 && !task.active,
+    );
+    for (const task of chosen) {
+      const result = await perform(
+        `tasks/${task.id}/${name}/`,
+        {},
+        false,
+      );
+      if (!result) break;
+    }
+  };
+  async function importShopOrder(number: string) {
+    const trimmed = number.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      setError("Podaj numer zamówienia Shopera.");
+      return;
+    }
+    if (mutationLock.current) return;
+    mutationLock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{
+        id: number;
+        number: string;
+        created: boolean;
+        applied: boolean;
+        confirmed: boolean;
+        freshly_confirmed: boolean;
+        awaiting_acceptance: boolean;
+        allocated: number;
+        to_produce: number;
+        differences: {
+          kind: string;
+          name: string;
+          sku: string;
+          before: number;
+          after: number;
+        }[];
+      }>("orders/import/shoper/", { number: trimmed });
+      const changes = result.differences
+        .map((row) => {
+          const label = row.name || row.sku;
+          if (row.kind === "added") return `${label}: nowa ilość ${row.after}`;
+          if (row.kind === "removed")
+            return `${label}: było ${row.before}, w sklepie brak`;
+          return `${label}: ${row.before} → ${row.after}`;
+        })
+        .join("; ");
+      const coverage = result.freshly_confirmed
+        ? result.to_produce > 0
+          ? `Z magazynu ${fmt.format(result.allocated)} opak., do produkcji ${fmt.format(result.to_produce)}.`
+          : `Całość z magazynu: ${fmt.format(result.allocated)} opak.`
+        : "";
+      if (result.awaiting_acceptance) {
+        setShopNotice(
+          `${result.number} czeka na akceptację w zakładce Logo. To samo zapytanie przychodzi mailem ze sklepu.`,
+        );
+      } else if (result.created) {
+        setShopNotice(`Zamówienie ${result.number} ze sklepu. ${coverage}`);
+      } else if (result.applied && changes) {
+        setShopNotice(`Zaktualizowano ${result.number}. ${changes} ${coverage}`);
+      } else if (!result.applied && changes) {
+        setShopNotice(
+          `${result.number} bez zmian w POPMES. W sklepie inne ilości: ${changes}`,
+        );
+      } else if (result.freshly_confirmed) {
+        setShopNotice(`${result.number} zatwierdzone. ${coverage}`);
+      } else {
+        setShopNotice(`${result.number} jest już w POPMES. Ilości bez zmian.`);
+      }
+      setToast("Pobrano zamówienie ze sklepu");
+      setSelected(result.id);
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+      mutationLock.current = false;
+    }
+  }
   function toggleAppearance() {
     if (!user) return;
     const next = user.appearance === "dark" ? "light" : "dark";
@@ -901,6 +1099,12 @@ export default function App() {
       show: can("sales", "manager"),
     },
     {
+      id: "logo",
+      title: t(lang, "logo"),
+      icon: Popcorn,
+      show: can("sales", "manager"),
+    },
+    {
       id: "production",
       title: t(lang, "production"),
       icon: Factory,
@@ -1032,18 +1236,23 @@ export default function App() {
         : { key, dir: "asc" },
     );
   }
-  const filteredTasks = tasks.filter(
-    (t) =>
-      (page === "shipping" ? isShipping(t.kind) : t.kind === page) &&
-      (filter === "all"
-        ? t.status !== "done"
+  const productionCards = groupProduction(tasks).filter((card) => {
+    const haystack = [
+      card.head.product_name,
+      card.head.item?.name,
+      ...card.orders,
+      ...card.customers,
+    ]
+      .join(" ")
+      .toLowerCase();
+    const statusOk =
+      filter === "all"
+        ? card.status !== "done"
         : filter === "blocked"
-          ? t.blockers.length > 0
-          : t.status === filter) &&
-      (t.order_number + " " + t.product_name + " " + (t.customer_name || ""))
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
+          ? card.blockers.length > 0 && card.status !== "done"
+          : card.status === filter;
+    return haystack.includes(query.toLowerCase()) && statusOk;
+  });
   const shippingCards = groupShipping(tasks).filter((card) => {
     const haystack = [
       card.head.order_number,
@@ -1238,6 +1447,9 @@ export default function App() {
                 {n.id === "orders" && (state?.summary?.active || active.length) > 0 && (
                   <b>{state?.summary?.active ?? active.length}</b>
                 )}
+                {n.id === "logo" && (state?.summary?.logo_pending || 0) > 0 && (
+                  <b title="Do akceptacji">{state?.summary?.logo_pending}</b>
+                )}
                 {n.id === "production" && productionRemaining > 0 && (
                   <b title="Do wyprodukowania">{fmt.format(productionRemaining)}</b>
                 )}
@@ -1353,6 +1565,8 @@ export default function App() {
                         ? t(lang, "blurbShipping")
                         : page === "orders"
                           ? t(lang, "blurbOrders")
+                          : page === "logo"
+                            ? t(lang, "blurbLogo")
                           : page === "stock"
                             ? t(lang, "blurbStock")
                             : page === "admin"
@@ -1361,7 +1575,7 @@ export default function App() {
               </p>
             </div>
             {can("sales", "manager") &&
-              ["dashboard", "orders"].includes(page) && (
+              ["dashboard", "orders", "logo"].includes(page) && (
                 <button
                   className="primary"
                   onClick={() => open({ kind: "order" })}
@@ -1905,6 +2119,35 @@ export default function App() {
               )}
               {page === "orders" && (
                 <section className="panel">
+                  {can("sales", "manager") && (
+                    <form
+                      className="shop-import"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const data = new FormData(e.currentTarget);
+                        void importShopOrder(String(data.get("number") || ""));
+                      }}
+                    >
+                      <label className="field">
+                        <span>Numer zamówienia Shopera</span>
+                        <input
+                          name="number"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="np. 317"
+                          aria-label="Numer zamówienia Shopera"
+                        />
+                      </label>
+                      <button className="primary" type="submit" disabled={busy}>
+                        Pobierz zamówienie
+                      </button>
+                    </form>
+                  )}
+                  {shopNotice && (
+                    <p className="shop-note" role="status">
+                      {shopNotice}
+                    </p>
+                  )}
                   <Toolbar
                     query={query}
                     setQuery={setQuery}
@@ -1971,6 +2214,79 @@ export default function App() {
                         Następne
                       </button>
                     </div>
+                  )}
+                </section>
+              )}
+              {page === "logo" && (
+                <section className="panel">
+                  <p className="shop-note">
+                    Zamówienie ze Shopera bez logo ma numer sklepu z końcówką -S,
+                    na przykład 317-S, i wchodzi od razu do realizacji. Popcorn z
+                    logo ma końcówkę -L, na przykład 317-L. Zapytanie przychodzi
+                    mailem ze sklepu i czeka tutaj. Akceptacja jest w POPMES.
+                    Ręcznie dodane zamówienie z logo ma numer POPMES z końcówką -L.
+                  </p>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Numer</th>
+                          <th>Klient</th>
+                          <th>Produkt</th>
+                          <th>Status</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(state?.orders || [])
+                          .filter((order) =>
+                            order.items.some((item) => item.custom_label),
+                          )
+                          .map((order) => (
+                            <tr
+                              key={order.id}
+                              onClick={() => setSelected(order.id)}
+                            >
+                              <td>
+                                <strong>{order.number}</strong>
+                              </td>
+                              <td>{order.customer_name}</td>
+                              <td>
+                                {order.items
+                                  .filter((item) => item.custom_label)
+                                  .map((item) => item.name)
+                                  .join(", ")}
+                              </td>
+                              <td>
+                                <Badge status={order.status} />
+                              </td>
+                              <td>
+                                {order.status === "draft" &&
+                                  can("sales", "manager") && (
+                                    <button
+                                      className="primary"
+                                      disabled={busy}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        action(`orders/${order.id}/confirm/`);
+                                      }}
+                                    >
+                                      Akceptuj
+                                    </button>
+                                  )}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!(state?.orders || []).some((order) =>
+                    order.items.some((item) => item.custom_label),
+                  ) && (
+                    <Empty
+                      title="Brak zapytań z logo"
+                      text="Nowe zapytanie ze sklepu pojawi się tutaj i w mailu."
+                    />
                   )}
                 </section>
               )}
@@ -2124,7 +2440,7 @@ export default function App() {
                 <>
                   <div className="queue-summary">
                     <span>
-                      <i className="online-dot" /> {filteredTasks.length} zadań
+                      <i className="online-dot" /> {productionCards.length} produktów
                       w widoku
                     </span>
                     <span>Najpierw pilne, potem według terminu</span>
@@ -2156,17 +2472,19 @@ export default function App() {
                     </Toolbar>
                   </section>
                   <div className="task-grid">
-                    {filteredTasks.map((t) => (
+                    {productionCards.map((card) => {
+                      const item = card.head.item;
+                      const title = card.head.product_name || item?.name || "Produkt";
+                      return (
                       <article
                         className={
-                          "task-card" +
-                          (t.item?.custom_label ? " with-logo" : "")
+                          "task-card" + (item?.custom_label ? " with-logo" : "")
                         }
-                        key={t.id}
+                        key={card.key}
                       >
                         <div className="task-top">
-                          <span>{t.order_number}</span>
-                          {t.priority === "urgent" ? (
+                          <span>{card.orders.join(", ")}</span>
+                          {card.urgent ? (
                             <span className="urgent">
                               <Zap size={13} />
                               Pilne
@@ -2174,7 +2492,7 @@ export default function App() {
                           ) : (
                             <span className="task-date">
                               <Clock3 size={12} />
-                              {dt(t.due_at)}
+                              {dt(card.due_at)}
                             </span>
                           )}
                         </div>
@@ -2183,186 +2501,145 @@ export default function App() {
                             className="flavor-icon"
                             style={{
                               background:
-                                (t.item?.custom_label ? "#14627a" : t.color) +
+                                (item?.custom_label ? "#14627a" : card.head.color) +
                                 "22",
-                              color: t.item?.custom_label ? "#14627a" : t.color,
+                              color: item?.custom_label ? "#14627a" : card.head.color,
                             }}
                           >
                             <Popcorn size={26} />
                           </span>
                           <div>
-                            <h2>{t.item?.name || t.product_name}</h2>
+                            <h2>{title}</h2>
                             <p>
-                              {t.kind === "production" ? (
-                                t.item ? (
-                                  <>
-                                    <strong className="pack-weight">
-                                      {fmt.format(Number(t.item.weight_g))} g
-                                    </strong>
-                                    {" · "}
-                                    {t.item.packaging}
-                                  </>
-                                ) : (
-                                  "Starsze zlecenie w kilogramach"
-                                )
+                              {item ? (
+                                <>
+                                  <strong className="pack-weight">
+                                    {fmt.format(Number(item.weight_g))} g
+                                  </strong>
+                                  {" · "}
+                                  {item.packaging}
+                                  {" · "}
+                                  {orderCountLabel(card.orders.length)}
+                                  {item.custom_label ? " · z logo" : ""}
+                                </>
                               ) : (
-                                deliveryLabel(t.delivery, true)
+                                "Starsze zlecenie w kilogramach"
                               )}
                             </p>
                           </div>
                         </div>
-                        {t.customer_name && (
-                          <div className="client-note">{t.customer_name}</div>
+                        {card.customers.length > 0 && (
+                          <div className="client-note">{card.customers.join(" · ")}</div>
                         )}
                         <div className="task-count">
-                          <strong>
-                            {fmt.format(
-                              t.kind === "production"
-                                ? (t.item?.produced ?? 0)
-                                : (t.item?.packed ?? 0),
-                            )}
-                          </strong>
-                          <span>
-                            /{" "}
-                            {fmt.format(
-                              t.kind === "production"
-                                ? produceLeft(t.item) + (t.item?.produced ?? 0)
-                                : (t.item?.quantity ?? 0),
-                            )}{" "}
-                            opak.
-                          </span>
-                          <Badge status={t.status} />
+                          <strong>{fmt.format(card.left)}</strong>
+                          <span>opak. do produkcji</span>
+                          <Badge status={card.status} />
                         </div>
                         <Progress
-                          value={
-                            t.kind === "production"
-                              ? (t.item?.produced ?? 0)
-                              : (t.item?.packed ?? 0)
-                          }
-                          total={
-                            t.kind === "production"
-                              ? produceLeft(t.item) + (t.item?.produced ?? 0)
-                              : (t.item?.quantity ?? 0)
-                          }
+                          value={card.produced}
+                          total={card.produced + card.left}
                         />
                         <div className="task-info">
-                          <span>
-                            {t.kind === "production"
-                              ? "Pozostało do wyprodukowania"
-                              : "Gotowe do wysyłki"}
-                          </span>
+                          <span>Już zgłoszone</span>
                           <strong>
-                            {fmt.format(
-                              t.kind === "production"
-                                ? produceLeft(t.item)
-                                : shipReady(t.item),
-                            )}
+                            {fmt.format(card.produced)} / {fmt.format(card.produced + card.left)}
                           </strong>
                         </div>
-                        {t.kind === "production" && (t.item?.allocated ?? 0) > 0 && (
+                        {card.allocated > 0 && (
                           <p className="instruction">
-                            Z magazynu: {fmt.format(t.item?.allocated ?? 0)} opak.
-                            Na zamówieniu brakuje {fmt.format(produceLeft(t.item))}.
+                            Z magazynu: {fmt.format(card.allocated)} opak.
+                            Do wyprodukowania zostało {fmt.format(card.left)}.
                             Możesz zgłosić mniej albo więcej.
                           </p>
                         )}
-                        {isShipping(t.kind) && t.address && (
-                          <p className="instruction">{t.address}</p>
-                        )}
-                        {(t.instruction || t.notes) && (
-                          <p className="instruction">
-                            {[t.instruction, t.notes]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </p>
-                        )}
-                        {t.item?.label && (
-                          <a className="file-link" href={t.item.label.url}>
-                            <FileText size={15} /> Etykieta v
-                            {t.item.label.version}
-                            <span>
-                              {t.item.label.approved
-                                ? "Zatwierdzona"
-                                : "Do zatwierdzenia"}
-                            </span>
-                            <ArrowDownToLine size={14} />
-                          </a>
-                        )}
-                        {t.blockers.length > 0 && (
+                        {card.blockers.length > 0 && (
                           <div className="task-block">
                             <CircleAlert size={14} />
-                            {t.blockers.join(" · ")}
+                            {card.blockers.join(" · ")}
                           </div>
                         )}
                         <div className="task-work">
                           <span>
                             <Clock3 size={12} />
-                            {Math.floor(t.work_seconds / 60)} min pracy
+                            {Math.floor(card.work_seconds / 60)} min pracy
                           </span>
                           <span>
-                            {t.workers.join(", ") || "Brak aktywnego wykonawcy"}
+                            {card.workers.join(", ") || "Brak aktywnego wykonawcy"}
                           </span>
                         </div>
-                        {t.status !== "done" && (
+                        {card.status !== "done" && (
                           <div className="task-actions">
                             <button
-                              disabled={
-                                busy || (!t.active && t.blockers.length > 0)
-                              }
+                              disabled={busy || (!card.active && card.open === 0)}
                               onClick={() =>
-                                action(
-                                  `tasks/${t.id}/${t.active ? "pause" : "start"}/`,
+                                void runGroup(
+                                  card.tasks,
+                                  card.active ? "pause" : "start",
                                 )
                               }
                             >
-                              {t.active ? (
+                              {card.active ? (
                                 <Pause size={16} />
                               ) : (
                                 <Play size={16} />
                               )}{" "}
-                              {t.active ? "Pauza" : "Rozpocznij"}
+                              {card.active ? "Pauza" : "Rozpocznij"}
                             </button>
                             <button
                               className="primary"
-                              disabled={
-                                busy ||
-                                t.blockers.length > 0 ||
-                                (t.kind === "production" && !t.item)
+                              disabled={busy || card.open === 0 || !item}
+                              onClick={() =>
+                                open({
+                                  kind: "report",
+                                  task: card.head,
+                                  productReport: item
+                                    ? {
+                                        variant_id: item.variant_id,
+                                        custom_label: item.custom_label,
+                                        units: Math.max(1, card.left),
+                                        orders: card.orders.length,
+                                      }
+                                    : undefined,
+                                })
                               }
-                              onClick={() => open({ kind: "report", task: t })}
                             >
                               <Check size={16} />
-                              {t.kind === "production"
-                                ? "Zgłoś opakowania"
-                                : "Oznacz jako wysłane"}
+                              Zgłoś opakowania
                             </button>
                           </div>
                         )}
-                        <div className="task-links">
-                          {t.status !== "done" && (
-                            <button
-                              className="text-button"
-                              onClick={() =>
-                                open({ kind: "task-hold", task: t })
-                              }
-                            >
-                              Zgłoś problem
-                            </button>
-                          )}
-                          {t.hold_reason && can("manager") && (
-                            <button
-                              className="text-button"
-                              disabled={busy}
-                              onClick={() => action(`tasks/${t.id}/resume/`)}
-                            >
-                              Usuń blokadę
-                            </button>
-                          )}
-                        </div>
+                        {card.tasks.length === 1 && (
+                          <div className="task-links">
+                            {card.status !== "done" && (
+                              <button
+                                className="text-button"
+                                onClick={() =>
+                                  open({ kind: "task-hold", task: card.head })
+                                }
+                              >
+                                Zgłoś problem
+                              </button>
+                            )}
+                            {card.head.hold_reason && can("manager") && (
+                              <button
+                                className="text-button"
+                                disabled={busy}
+                                onClick={() =>
+                                  action(`tasks/${card.head.id}/resume/`)
+                                }
+                              >
+                                Usuń blokadę
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </article>
-                    ))}
+                      );
+                    })}
                   </div>
-                  {!filteredTasks.length && (
+                  {!productionCards.length && (
+
                     <section className="panel">
                       <Empty
                         title="Kolejka jest pusta"
@@ -4019,6 +4296,14 @@ export default function App() {
                     </strong>
                   </div>
                   <div>
+                    <small>Shoper, stan</small>
+                    <strong>{focusedVariant.shoper_stock_id || "—"}</strong>
+                  </div>
+                  <div>
+                    <small>Shoper, produkt</small>
+                    <strong>{focusedVariant.shoper_product_id || "—"}</strong>
+                  </div>
+                  <div>
                     <small>W magazynie</small>
                     <strong>
                       {fmt.format(Number(focusedVariant.stock_quantity || 0))}{" "}
@@ -4242,6 +4527,14 @@ export default function App() {
                       multipart.append(`label_${uploadIndex}`, file);
                   });
                   data = multipart;
+                } else if (modal.kind === "report" && modal.productReport) {
+                  path = "production/report/";
+                  data = {
+                    variant_id: modal.productReport.variant_id,
+                    custom_label: modal.productReport.custom_label,
+                    units: Number(d.units),
+                    note: d.note,
+                  };
                 } else if (modal.kind === "report") {
                   const t = modal.task!;
                   path = `tasks/${t.id}/report/`;
@@ -4267,6 +4560,8 @@ export default function App() {
                           weight_g: num(f.get("weight_g")),
                           product: Number(d.product),
                           custom_label: f.has("custom_label"),
+                          shoper_stock_id: String(d.shoper_stock_id || ""),
+                          shoper_product_id: String(d.shoper_product_id || ""),
                         }
                       : {}),
                   };
@@ -4709,8 +5004,9 @@ export default function App() {
                     <div>
                       <strong>{modal.task!.product_name}</strong>
                       <span>
-                        {modal.task!.order_number} · raportujesz nową, dodatkową
-                        ilość
+                        {modal.productReport && modal.productReport.orders > 1
+                          ? `${orderCountLabel(modal.productReport.orders)} · raportujesz łączną ilość`
+                          : `${modal.task!.order_number} · raportujesz nową, dodatkową ilość`}
                       </span>
                     </div>
                   </div>
@@ -4738,9 +5034,11 @@ export default function App() {
                             : Math.max(1, shipReady(modal.task!.item))
                         }
                         defaultValue={
-                          modal.task!.kind === "production"
-                            ? Math.max(1, produceLeft(modal.task!.item))
-                            : Math.max(1, shipReady(modal.task!.item))
+                          modal.productReport
+                            ? modal.productReport.units
+                            : modal.task!.kind === "production"
+                              ? Math.max(1, produceLeft(modal.task!.item))
+                              : Math.max(1, shipReady(modal.task!.item))
                         }
                         required
                         autoFocus
@@ -5596,6 +5894,30 @@ function CatalogForm({
             <Field label="Instrukcja pakowania / standardowej etykiety" wide>
               <textarea name="instruction" defaultValue={v?.instruction} />
             </Field>
+            <Field label="Numer stanu w Shoperze">
+              <input
+                name="shoper_stock_id"
+                inputMode="numeric"
+                autoComplete="off"
+                defaultValue={v?.shoper_stock_id || ""}
+                placeholder="np. 181"
+              />
+            </Field>
+            <Field label="Numer produktu w Shoperze">
+              <input
+                name="shoper_product_id"
+                inputMode="numeric"
+                autoComplete="off"
+                defaultValue={v?.shoper_product_id || ""}
+                placeholder="np. 93"
+              />
+            </Field>
+            <p className="form-help wide">
+              Numer stanu łączy wariant z pozycją w sklepie. Jak SKU jest takie
+              samo jak kod produktu w Shoperze, numer stanu może zostać pusty.
+              Przy popcornie z logo zaznacz personalizowaną etykietę, wtedy
+              zamówienie dostaje końcówkę -L i czeka na akceptację.
+            </p>
             <label className="check-field wide">
               <input
                 name="custom_label"

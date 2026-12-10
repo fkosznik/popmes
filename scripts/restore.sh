@@ -28,9 +28,9 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-docker compose "${COMPOSE_ARGS[@]}" stop backend
+docker compose "${COMPOSE_ARGS[@]}" stop backend shop-import
 # Leave backend stopped if restore fails, to avoid writes into a partial restore.
 docker compose "${COMPOSE_ARGS[@]}" exec -T database sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --exit-on-error --single-transaction' < "$backup_source/database.dump"
 docker compose "${COMPOSE_ARGS[@]}" run --rm --no-deps -T --user root --entrypoint sh backend -c 'find /app/media -mindepth 1 -delete; tar -xzf - -C /app/media; chown -R app:app /app/media' < "$backup_source/media.tar.gz"
-docker compose "${COMPOSE_ARGS[@]}" start backend
+docker compose "${COMPOSE_ARGS[@]}" start backend shop-import
 echo 'Restore complete. Verify orders and downloaded labels before resuming work.'

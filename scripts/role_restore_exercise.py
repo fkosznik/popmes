@@ -27,6 +27,7 @@ from rest_framework.test import APIClient
 from django.contrib.auth import get_user_model
 
 from core.models import Customer, Label, Order, Product, StockItem, Variant
+from core.services import ensure_plain_stock
 
 
 def current_user():
@@ -104,11 +105,7 @@ def seed():
     )
     if approved.status_code != 200:
         raise SystemExit(f"label approve failed: {approved.status_code}")
-    stock = (
-        StockItem.objects.filter(artwork_unknown=False, artwork_sha256="")
-        .order_by("id")
-        .first()
-    )
+    stock = ensure_plain_stock(variant)
     stock.quantity = 42
     stock.save(update_fields=["quantity"])
     deny_ddl("CREATE TABLE popmes_should_fail (id integer)")
@@ -135,7 +132,7 @@ def verify():
         .order_by("id")
         .first()
     )
-    if stock.quantity != 42:
+    if stock is None or stock.quantity != 42:
         raise SystemExit("restored stock quantity changed")
     held = client().post(
         f"/api/orders/{order.pk}/hold/",

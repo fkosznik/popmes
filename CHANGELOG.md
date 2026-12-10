@@ -3,6 +3,15 @@
 ## Unreleased
 
 - Program nie tworzy przykładowego katalogu, surowców ani zamówień demonstracyjnych. Oferta i stany są tylko w bazie.
+- Import zamówienia Shopera po numerze zatwierdza je od razu: wolne opakowania schodzą z magazynu, a brak idzie na produkcję. Drugi odczyt zatwierdzonego zamówienia nie zmienia ilości.
+- Zamówienie ze Shopera dostaje numer sklepu z końcówką -S, na przykład 317-S. Popcorn z logo dostaje końcówkę -L, na przykład 317-L, i czeka w zakładce Logo na akceptację. Mail zostaje po stronie sklepu.
+- W edycji wariantu można wpisać numer stanu i numer produktu ze Shopera. Bez numeru stanu linia schodzi po SKU.
+- Usługa `shop-import` co minutę pobiera zamówienia Shopera nowsze niż ostatnie zapisane. Pusta baza nie ściąga historii; pierwsze zamówienie pobiera się ręcznie.
+- Widok produkcji sumuje ten sam wariant, gramaturę i rodzaj etykiety. Cztery zamówienia po słonym karmelu widać jako jedną pozycję. Zgłoszenie dzieli sztuki od najbliższego terminu. Logo i inna gramatura zostają osobno.
+- pypdf jest podniesiony do 6.21.4, bo audyt zależności zgłaszał podatności w 6.21.2.
+- Obraz strony bierze nginx z Alpine, bo pakiet z nginx.org zostaje przy podatnej wersji 1.28.3-r1.
+- Test przeglądarki grafiki wraca z katalogu na listę zamówień i zakłada wariant z etykietą. Test zgłoszenia produkcji sam tworzy otwarte zlecenie i zamyka szczegóły zamówienia, bo świeża baza nie ma już zamówień demonstracyjnych, a otwarta szuflada zasłania menu.
+- Próba odtworzenia z rolami sama zakłada zwykły stan magazynu. Świeża baza nie ma już przykładowego katalogu, więc ćwiczenie nie miało czego zapisać.
 
 Kolejne zmiany trafiają tutaj, zanim dostaną numer wydania.
 

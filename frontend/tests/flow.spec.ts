@@ -169,6 +169,28 @@ test("grafika przy pozycji z logo", async ({ page }) => {
     .fill(process.env.POP_TEST_PASSWORD || "Local-test-Only-925!");
   await page.getByRole("button", { name: "Zaloguj się" }).click();
   await ensureTestFlavor(page);
+  await page.getByRole("button", { name: /Warianty/ }).click();
+  if (!(await page.getByText("TST-30-LOGO", { exact: true }).count())) {
+    await page.getByRole("button", { name: "Dodaj wariant", exact: true }).click();
+    await page.getByLabel("Nazwa", { exact: true }).fill("Smak testowy z logo");
+    await page.getByLabel("SKU").fill("TST-30-LOGO");
+    await page
+      .getByLabel("Smak / produkt produkcyjny")
+      .selectOption({ label: "Smak testowy" });
+    await page.getByLabel("Masa netto (g)").fill("30");
+    await page.getByLabel("Opakowanie").fill("Worek");
+    await page
+      .getByRole("checkbox", {
+        name: "Wymagana personalizowana etykieta klienta",
+      })
+      .check();
+    await page.getByRole("button", { name: "Zapisz zmiany" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  await page
+    .getByRole("button", { name: "Zamówienia", exact: false })
+    .first()
+    .click();
   await page
     .getByRole("button", { name: "Nowe zamówienie", exact: true })
     .click();
@@ -179,8 +201,13 @@ test("grafika przy pozycji z logo", async ({ page }) => {
     .last()
     .getAttribute("value");
   await customer.selectOption(cid!);
+  await page.getByLabel("Sposób odbioru").selectOption("courier");
   const address = page.getByRole("combobox", { name: /Adres dostawy/ });
-  const addressId = await address.locator("option").nth(1).getAttribute("value");
+  const addressId = await address
+    .locator("option")
+    .filter({ hasText: "Sklep" })
+    .first()
+    .getAttribute("value");
   await address.selectOption(addressId!);
   await page.getByLabel("Termin gotowości").fill("2026-12-01T15:00");
   await page.getByRole("button", { name: "30 g", exact: true }).click();

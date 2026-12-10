@@ -122,6 +122,8 @@ LOGGING = {
         "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
     },
 }
+SHOPER_BASE_URL = os.environ.get("SHOPER_BASE_URL", "").rstrip("/")
+SHOPER_TOKEN = os.environ.get("SHOPER_TOKEN", "")
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication"

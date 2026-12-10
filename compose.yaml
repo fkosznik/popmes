@@ -47,6 +47,8 @@ services:
       SECURE_HSTS_INCLUDE_SUBDOMAINS: ${SECURE_HSTS_INCLUDE_SUBDOMAINS:-0}
       LOGIN_IP_LIMIT: ${LOGIN_IP_LIMIT:-30}
       LOGIN_ACCOUNT_LIMIT: ${LOGIN_ACCOUNT_LIMIT:-10}
+      SHOPER_BASE_URL: ${SHOPER_BASE_URL:-}
+      SHOPER_TOKEN: ${SHOPER_TOKEN:-}
     logging:
       driver: json-file
       options:
@@ -63,6 +65,32 @@ services:
       timeout: 5s
       start_period: 40s
       retries: 10
+  shop-import:
+    image: popmes-backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      POPMES_ENV: ${POPMES_ENV:-local}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}
+      DEBUG: ${DEBUG:-0}
+      POSTGRES_DB: ${POSTGRES_DB:-popmes}
+      POSTGRES_HOST: database
+      POSTGRES_USER: ${POSTGRES_APP_USER:-${POSTGRES_USER:-popmes}}
+      POSTGRES_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      SHOPER_BASE_URL: ${SHOPER_BASE_URL:-}
+      SHOPER_TOKEN: ${SHOPER_TOKEN:-}
+    command: ["python", "manage.py", "import_shoper", "--loop"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
   frontend:
     build: ./frontend
     restart: unless-stopped

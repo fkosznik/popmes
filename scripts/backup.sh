@@ -25,7 +25,7 @@ resume_backend() {
     return
   fi
   if [ "$backend_was_running" = "1" ] && [ "$resumed" = "0" ]; then
-    docker compose "${COMPOSE_ARGS[@]}" start backend >/dev/null || true
+    docker compose "${COMPOSE_ARGS[@]}" start backend shop-import >/dev/null || true
     resumed=1
   fi
 }
@@ -78,7 +78,7 @@ fail_offsite() {
   exit 1
 }
 mark_local running
-docker compose "${COMPOSE_ARGS[@]}" stop backend
+docker compose "${COMPOSE_ARGS[@]}" stop backend shop-import
 if ! docker compose "${COMPOSE_ARGS[@]}" exec -T database sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$backup_target/database.dump"; then
   rm -rf "$backup_target"
   echo "pg_dump failed. Backend state: stopped=$([ "${POPMES_KEEP_BACKEND_STOPPED:-0}" = 1 ] && echo yes || echo no)." >&2

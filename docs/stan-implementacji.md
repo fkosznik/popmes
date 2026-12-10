@@ -10,7 +10,7 @@ Logowanie i role, katalog/klienci/zespół, szkice, automatyczne zlecenia, czę�
 
 - Formularz zatwierdzonego zamówienia zmienia ilości istniejących pozycji, termin, priorytet i uwagi. Dodanie nowego smaku po rozpoczęciu pracy obsługujemy na razie oddzielnym zamówieniem; rozbudowa struktury takiego zamówienia wymaga dalszego formularza i rozliczenia historii.
 - Szkic z już wgranymi etykietami nie pozwala przebudować pozycji; można go zatwierdzić i zmienić ilości z historią. Najwygodniej dodawać pliki po ustaleniu listy pozycji.
-- Powiązanie zapotrzebowania wynika z zamówienia i produktu. Nie ma jeszcze osobnej tabeli przydziałów wielu zamówień do jednej produkcji.
+- Widok produkcji sumuje ten sam wariant i rodzaj etykiety. Raport dzieli sztuki na zamówienia według terminu. Osobnej tabeli przydziałów nie ma.
 - Korekta cofa cały raport, po czym można dopisać poprawny. Częściowa korekta jednego raportu wymaga osobnego rozbudowania mechanizmu.
 - Transfer przenosi całą dostępną pozostałość partii. Rozdzielenie pozostałości między kilka zamówień wymaga rozszerzenia modelu przydziałów. Kilka partii w jednym raporcie jest obsługiwane przez FIFO i API; ręczny formularz wybiera jedną partię albo FIFO.
 - Etykiety można pobierać; podgląd PDF/obrazu w aplikacji i wskazywanie dowolnej innej grafiki niż etykieta są rozszerzeniami.
@@ -20,7 +20,7 @@ Logowanie i role, katalog/klienci/zespół, szkice, automatyczne zlecenia, czę�
 - Snapshot obejmuje całą historię zamówień. Dla większej instalacji należy dodać paginację, filtry serwerowe i optymalizację zapytań.
 - Limit logowania DRF jest podstawowy i liczony lokalnie w procesie. Publiczne wdrożenie warto uzupełnić o wspólny limiter reverse proxy lub cache.
 
-Receptury tworzysz przy wariancie w katalogu. Zgłoszenie produkcji zmniejsza stan składników. Surowiec może mieć dostawcę. Kliknięcie surowca albo produktu otwiera szczegóły; nazwę, kategorię i dostawcę zmieniasz w edycji. Gotowy popcorn edytujesz w katalogu. Partie surowców, zestawy, planowanie wsadów, integracje Shoper/InvenTree/MQTT oraz fizyczna waga/czujnik nie należą do tej implementacji.
+Receptury tworzysz przy wariancie w katalogu. Zgłoszenie produkcji zmniejsza stan składników. Surowiec może mieć dostawcę. Kliknięcie surowca albo produktu otwiera szczegóły; nazwę, kategorię i dostawcę zmieniasz w edycji. Gotowy popcorn edytujesz w katalogu. Nowe zamówienia Shopera są pobierane i zatwierdzane. Numer to numer sklepu z końcówką -S. Popcorn z logo dostaje końcówkę -L i czeka na akceptację w zakładce Logo. Status nie wraca jeszcze do sklepu. Partie surowców, zestawy, planowanie wsadów, InvenTree, MQTT oraz fizyczna waga/czujnik nie należą do tej implementacji.
 
 ## Weryfikacja
 
@@ -44,7 +44,7 @@ Workflow GitHub Actions buduje cały zestaw Docker, wykonuje testy PostgreSQL, t
 
 ## Obieg opakowań i przesyłek
 
-Produkcja kończy się gotowymi opakowaniami popcornu. Postęp zlecenia to liczba opakowań, nie kilogramy. Każda pozycja zamówienia ma własne zlecenie produkcji.
+Produkcja kończy się gotowymi opakowaniami popcornu. Postęp zlecenia to liczba opakowań, nie kilogramy. Widok produkcji pokazuje sumę opakowań tego samego wariantu. Każde zamówienie ma własne zlecenie, a jedno zgłoszenie rozdziela sztuki od najbliższego terminu.
 
 Zamówienie pokazuje, czy jest w trakcie produkcji, czy czeka na wysyłkę. Zakładka Wysyłka pokazuje całe zamówienie: ilości każdego popcornu, adres, e-mail i telefon. Przycisk Wysłano oznacza całą przesyłkę naraz, gdy wszystkie pozycje są gotowe. Więcej szczegółów otwiera pełne dane zamówienia. Zamówienie jest zrealizowane po oznaczeniu wysyłki, także przy odbiorze osobistym.
 

@@ -43,6 +43,8 @@ export type Variant = {
   weight_g: string;
   packaging: string;
   custom_label: boolean;
+  shoper_product_id: string | null;
+  shoper_stock_id: string | null;
   instruction: string;
   active: boolean;
   stock_quantity: string;
@@ -278,6 +280,7 @@ export type State = {
     overdue: number;
     production_remaining: number;
     packing_remaining: number;
+    logo_pending: number;
   };
   orders_page: { limit: number; offset: number; count: number };
   tasks: Task[];
