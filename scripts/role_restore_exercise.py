@@ -56,11 +56,11 @@ def seed():
     if current_user() != "popmes_app":
         raise SystemExit("seed connected as an unexpected role")
     call_command("bootstrap")
-    product = Product.objects.create(code="TST", name="Smak testowy", color="#888888")
+    product = Product.objects.create(code="TST", name="Produkt testowy A", color="#888888")
     variant = Variant.objects.create(
         product=product,
         sku="TST-30-LOGO",
-        name="Smak testowy z logo",
+        name="Produkt testowy A z logo",
         weight_g=30,
         custom_label=True,
     )
