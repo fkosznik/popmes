@@ -71,14 +71,14 @@ const ui = {
     logout: "Wyloguj",
     hello: "Cześć, {name}.",
     eyebrowHome: "WSZYSTKO NA SWOIM MIEJSCU",
-    eyebrowOps: "POPME / OPERACJE",
+    eyebrowOps: "OPERACJE",
     blurbDashboard: "Sprawdź plan, zadbaj o tempo i ruszamy z produkcją.",
-    blurbProduction: "Zgłaszasz gotowe opakowania popcornu, nie kilogramy luzem.",
+    blurbProduction: "Zgłaszasz gotowe opakowania wyrobu, nie jednostki luzem.",
     blurbShipping:
       "Całe zamówienie z adresem i kontaktem. Jednym przyciskiem oznaczasz wysyłkę.",
     blurbOrders: "Od przyjęcia zamówienia do wysłanej przesyłki.",
     blurbLogo:
-      "Zapytanie na popcorn z logo przychodzi mailem ze sklepu i czeka tutaj na akceptację.",
+      "Zapytanie na produkt personalizowany przychodzi mailem ze sklepu i czeka tutaj na akceptację.",
     blurbStock:
       "Kategorie, stany i przyjęcia towaru. Produkty z katalogu synchronizują się same.",
     blurbDefault: "Wspólne dane, które porządkują codzienną pracę.",
@@ -132,14 +132,14 @@ const ui = {
     logout: "Log out",
     hello: "Hello, {name}.",
     eyebrowHome: "EVERYTHING IN ITS PLACE",
-    eyebrowOps: "POPME / OPERATIONS",
+    eyebrowOps: "OPERATIONS",
     blurbDashboard: "Check the plan, keep the pace, and start production.",
-    blurbProduction: "You report finished popcorn packs, not loose kilograms.",
+    blurbProduction: "You report finished packs, not loose bulk quantity.",
     blurbShipping:
       "The whole order, with address and contact. One button marks it shipped.",
     blurbOrders: "From a new order to a shipped delivery.",
     blurbLogo:
-      "A logo popcorn request arrives by shop email and waits here for acceptance.",
+      "A personalized-product request arrives by shop email and waits here for acceptance.",
     blurbStock:
       "Categories, quantities and goods receipts. Catalog products stay in sync.",
     blurbDefault: "Shared records that keep the day in order.",
