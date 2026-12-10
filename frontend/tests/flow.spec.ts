@@ -1,21 +1,21 @@
 import { test, expect, type Page } from "@playwright/test";
 
-async function ensureTestFlavor(page: Page) {
+async function ensureTestProduct(page: Page) {
   await page.getByRole("button", { name: /Katalog produktów/ }).click();
-  await page.getByRole("button", { name: /Smaki/ }).click();
-  if (await page.getByText("Smak testowy", { exact: true }).count()) return;
-  await page.getByRole("button", { name: "Dodaj smak" }).click();
-  await page.getByLabel("Nazwa", { exact: true }).fill("Smak testowy");
-  await page.getByLabel("Kod smaku").fill("TST");
+  await page.getByRole("button", { name: /Produkty/ }).click();
+  if (await page.getByText("Produkt testowy A", { exact: true }).count()) return;
+  await page.getByRole("button", { name: "Dodaj produkt" }).click();
+  await page.getByLabel("Nazwa", { exact: true }).fill("Produkt testowy A");
+  await page.getByLabel("Kod produktu").fill("TST");
   await page.getByRole("button", { name: "Zapisz zmiany" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: /Warianty/ }).click();
   await page.getByRole("button", { name: "Dodaj wariant" }).click();
-  await page.getByLabel("Nazwa", { exact: true }).fill("Smak testowy");
+  await page.getByLabel("Nazwa", { exact: true }).fill("Produkt testowy A");
   await page.getByLabel("SKU").fill("TST-30");
   await page
-    .getByLabel("Smak / produkt produkcyjny")
-    .selectOption({ label: "Smak testowy" });
+    .getByLabel("Produkt bazowy")
+    .selectOption({ label: "Produkt testowy A" });
   await page.getByLabel("Masa netto (g)").fill("30");
   await page.getByLabel("Opakowanie").fill("Worek");
   await page.getByRole("button", { name: "Zapisz zmiany" }).click();
@@ -38,7 +38,7 @@ test("sprzedaż → częściowa produkcja → pakowanie → wydanie", async ({
   await expect(page.getByRole("heading", { name: /Cześć/ })).toBeVisible();
   await expect(page.locator(".metrics")).toBeVisible();
   await page.screenshot({ path: "/tmp/popmes-dashboard.png", fullPage: true });
-  await ensureTestFlavor(page);
+  await ensureTestProduct(page);
   await page.getByRole("button", { name: "Klienci", exact: true }).click();
   await page.getByRole("button", { name: "Dodaj klienta" }).click();
   const customerName = "E2E · " + Date.now();
@@ -88,8 +88,8 @@ test("sprzedaż → częściowa produkcja → pakowanie → wydanie", async ({
   await page.getByLabel("Termin gotowości").fill("2026-12-01T15:00");
   await page.getByRole("button", { name: "30 g", exact: true }).click();
   await page
-    .getByRole("combobox", { name: "Smak 1", exact: true })
-    .selectOption({ label: "Smak testowy" });
+    .getByRole("combobox", { name: "Produkt 1", exact: true })
+    .selectOption({ label: "Produkt testowy A" });
   await page.getByLabel("Ilość 1").clear();
   await page.getByLabel("Ilość 1").pressSequentially("30");
   await expect(page.getByLabel("Ilość 1")).toHaveValue("30");
@@ -168,15 +168,15 @@ test("grafika przy pozycji z logo", async ({ page }) => {
     .getByLabel("Hasło", { exact: true })
     .fill(process.env.POP_TEST_PASSWORD || "Local-test-Only-925!");
   await page.getByRole("button", { name: "Zaloguj się" }).click();
-  await ensureTestFlavor(page);
+  await ensureTestProduct(page);
   await page.getByRole("button", { name: /Warianty/ }).click();
   if (!(await page.getByText("TST-30-LOGO", { exact: true }).count())) {
     await page.getByRole("button", { name: "Dodaj wariant", exact: true }).click();
-    await page.getByLabel("Nazwa", { exact: true }).fill("Smak testowy z logo");
+    await page.getByLabel("Nazwa", { exact: true }).fill("Produkt testowy A z logo");
     await page.getByLabel("SKU").fill("TST-30-LOGO");
     await page
-      .getByLabel("Smak / produkt produkcyjny")
-      .selectOption({ label: "Smak testowy" });
+      .getByLabel("Produkt bazowy")
+      .selectOption({ label: "Produkt testowy A" });
     await page.getByLabel("Masa netto (g)").fill("30");
     await page.getByLabel("Opakowanie").fill("Worek");
     await page
@@ -212,9 +212,9 @@ test("grafika przy pozycji z logo", async ({ page }) => {
   await page.getByLabel("Termin gotowości").fill("2026-12-01T15:00");
   await page.getByRole("button", { name: "30 g", exact: true }).click();
   await page
-    .getByRole("combobox", { name: "Smak 1", exact: true })
-    .selectOption({ label: "Smak testowy" });
-  await page.getByRole("checkbox", { name: "Popcorn z logo" }).check();
+    .getByRole("combobox", { name: "Produkt 1", exact: true })
+    .selectOption({ label: "Produkt testowy A" });
+  await page.getByRole("checkbox", { name: "Produkt personalizowany" }).check();
   await page.getByLabel("Ilość 1").fill("10");
   const file = page.locator('input[type="file"][name="label_0"]');
   await expect(file).toBeVisible();
