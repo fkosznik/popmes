@@ -134,6 +134,65 @@ class FlowTests(TestCase):
         self.assertEqual(s.status(order), "issued")
         self.post(f"tasks/{p.pk}/report/", {"units": 1}, expected=400)
 
+    def test_set_confirmation_produces_the_popcorn_not_the_box(self):
+        other = Product.objects.create(code="INN", name="Inny smak")
+        salt = Variant.objects.create(
+            product=other, sku="INN30", name="Inny 30", weight_g=30
+        )
+        box = Variant.objects.create(
+            product=self.product,
+            sku="BOX1",
+            name="Zestaw testowy",
+            weight_g=100,
+        )
+        self.post(
+            "sets/",
+            {
+                "variant_id": box.pk,
+                "lines": [
+                    {"variant_id": self.variant.pk, "quantity": 2},
+                    {"variant_id": salt.pk, "quantity": 1},
+                ],
+            },
+        )
+        self.post(
+            "sets/",
+            {"variant_id": salt.pk, "lines": [{"variant_id": box.pk, "quantity": 1}]},
+            expected=400,
+        )
+        created = self.post(
+            "orders/save/",
+            {
+                "customer_id": self.customer.pk,
+                "due_at": (timezone.now() + timedelta(days=1)).isoformat(),
+                "delivery": "courier",
+                "delivery_address_id": "a1",
+                "items": [{"variant_id": box.pk, "quantity": 2}],
+                "confirm": True,
+            },
+        )
+        order = Order.objects.get(pk=created.data["id"])
+        self.assertFalse(
+            order.tasks.filter(kind="production", item__variant=box).exists()
+        )
+        caramel = order.items.get(variant=self.variant)
+        salt_item = order.items.get(variant=salt)
+        self.assertEqual(caramel.quantity, 4)
+        self.assertEqual(salt_item.quantity, 2)
+        self.assertEqual(caramel.assembly.variant_id, box.pk)
+        ship = order.tasks.get(kind="shipping")
+        self.assertEqual(ship.item.variant_id, box.pk)
+        self.post(f"tasks/{ship.pk}/report/", {"units": 1}, expected=400)
+        for task in order.tasks.filter(kind="production"):
+            self.post(f"tasks/{task.pk}/report/", {"units": task.item.quantity})
+        self.post(f"tasks/{ship.pk}/report/", {"units": 2})
+        box_item = order.items.get(variant=box, assembly=None)
+        box_item.refresh_from_db()
+        caramel.refresh_from_db()
+        self.assertEqual(box_item.packed, 2)
+        self.assertEqual(caramel.packed, 4)
+        self.assertEqual(s.status(order), "completed")
+
     def test_production_accepts_more_or_less_than_the_order(self):
         order = self.order(10)
         production, _shipping = self.tasks(order)

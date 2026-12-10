@@ -39,6 +39,7 @@ urlpatterns = [
     path("api/suppliers/", v.supplier_create),
     path("api/suppliers/<int:pk>/", v.supplier_update),
     path("api/recipes/", v.recipe_save),
+    path("api/sets/", v.set_save),
     path("api/users/", v.users),
     path("api/organization/", v.organization_update),
     path("api/workspaces/", v.workspace_save),
