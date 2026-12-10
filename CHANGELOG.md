@@ -4,6 +4,7 @@
 
 - Program nie tworzy przykładowego katalogu, surowców ani zamówień demonstracyjnych. Oferta i stany są tylko w bazie.
 - Import zamówienia Shopera po numerze zatwierdza je od razu: wolne opakowania schodzą z magazynu, a brak idzie na produkcję. Drugi odczyt zatwierdzonego zamówienia nie zmienia ilości.
+- Zamówienie ze Shopera dostaje numer sklepu z końcówką -S, na przykład 317-S. Popcorn z logo dostaje końcówkę -L, na przykład 317-L, i czeka w zakładce Logo na akceptację. Mail zostaje po stronie sklepu.
 - Usługa `shop-import` co minutę pobiera zamówienia Shopera nowsze niż ostatnie zapisane. Pusta baza nie ściąga historii; pierwsze zamówienie pobiera się ręcznie.
 - Widok produkcji sumuje ten sam wariant, gramaturę i rodzaj etykiety. Cztery zamówienia po słonym karmelu widać jako jedną pozycję. Zgłoszenie dzieli sztuki od najbliższego terminu. Logo i inna gramatura zostają osobno.
 - pypdf jest podniesiony do 6.21.4, bo audyt zależności zgłaszał podatności w 6.21.2.

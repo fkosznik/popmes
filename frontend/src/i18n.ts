@@ -58,6 +58,7 @@ const ui = {
   pl: {
     overview: "Przegląd",
     orders: "Zamówienia",
+    logo: "Logo",
     production: "Produkcja",
     shipping: "Wysyłka",
     stock: "Magazyn",
@@ -76,6 +77,8 @@ const ui = {
     blurbShipping:
       "Całe zamówienie z adresem i kontaktem. Jednym przyciskiem oznaczasz wysyłkę.",
     blurbOrders: "Od przyjęcia zamówienia do wysłanej przesyłki.",
+    blurbLogo:
+      "Zapytanie na popcorn z logo przychodzi mailem ze sklepu i czeka tutaj na akceptację.",
     blurbStock:
       "Kategorie, stany i przyjęcia towaru. Produkty z katalogu synchronizują się same.",
     blurbDefault: "Wspólne dane, które porządkują codzienną pracę.",
@@ -116,6 +119,7 @@ const ui = {
   en: {
     overview: "Overview",
     orders: "Orders",
+    logo: "Logo",
     production: "Production",
     shipping: "Shipping",
     stock: "Warehouse",
@@ -134,6 +138,8 @@ const ui = {
     blurbShipping:
       "The whole order, with address and contact. One button marks it shipped.",
     blurbOrders: "From a new order to a shipped delivery.",
+    blurbLogo:
+      "A logo popcorn request arrives by shop email and waits here for acceptance.",
     blurbStock:
       "Categories, quantities and goods receipts. Catalog products stay in sync.",
     blurbDefault: "Shared records that keep the day in order.",

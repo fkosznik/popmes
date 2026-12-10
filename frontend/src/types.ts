@@ -278,6 +278,7 @@ export type State = {
     overdue: number;
     production_remaining: number;
     packing_remaining: number;
+    logo_pending: number;
   };
   orders_page: { limit: number; offset: number; count: number };
   tasks: Task[];

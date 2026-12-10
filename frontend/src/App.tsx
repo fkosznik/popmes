@@ -575,7 +575,9 @@ export default function App() {
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (page === "dashboard") params.set("orders_scope", "upcoming");
-    else if (page === "orders") {
+    else if (page === "logo") {
+      params.set("orders_scope", "logo");
+    } else if (page === "orders") {
       params.set("orders_scope", "page");
       params.set("orders_limit", "50");
       params.set("orders_offset", String(ordersOffset));
@@ -837,6 +839,7 @@ export default function App() {
         applied: boolean;
         confirmed: boolean;
         freshly_confirmed: boolean;
+        awaiting_acceptance: boolean;
         allocated: number;
         to_produce: number;
         differences: {
@@ -861,7 +864,11 @@ export default function App() {
           ? `Z magazynu ${fmt.format(result.allocated)} opak., do produkcji ${fmt.format(result.to_produce)}.`
           : `Całość z magazynu: ${fmt.format(result.allocated)} opak.`
         : "";
-      if (result.created) {
+      if (result.awaiting_acceptance) {
+        setShopNotice(
+          `${result.number} czeka na akceptację w zakładce Logo. To samo zapytanie przychodzi mailem ze sklepu.`,
+        );
+      } else if (result.created) {
         setShopNotice(`Zamówienie ${result.number} ze sklepu. ${coverage}`);
       } else if (result.applied && changes) {
         setShopNotice(`Zaktualizowano ${result.number}. ${changes} ${coverage}`);
@@ -1089,6 +1096,12 @@ export default function App() {
       id: "orders",
       title: t(lang, "orders"),
       icon: ClipboardList,
+      show: can("sales", "manager"),
+    },
+    {
+      id: "logo",
+      title: t(lang, "logo"),
+      icon: Popcorn,
       show: can("sales", "manager"),
     },
     {
@@ -1434,6 +1447,9 @@ export default function App() {
                 {n.id === "orders" && (state?.summary?.active || active.length) > 0 && (
                   <b>{state?.summary?.active ?? active.length}</b>
                 )}
+                {n.id === "logo" && (state?.summary?.logo_pending || 0) > 0 && (
+                  <b title="Do akceptacji">{state?.summary?.logo_pending}</b>
+                )}
                 {n.id === "production" && productionRemaining > 0 && (
                   <b title="Do wyprodukowania">{fmt.format(productionRemaining)}</b>
                 )}
@@ -1549,6 +1565,8 @@ export default function App() {
                         ? t(lang, "blurbShipping")
                         : page === "orders"
                           ? t(lang, "blurbOrders")
+                          : page === "logo"
+                            ? t(lang, "blurbLogo")
                           : page === "stock"
                             ? t(lang, "blurbStock")
                             : page === "admin"
@@ -1557,7 +1575,7 @@ export default function App() {
               </p>
             </div>
             {can("sales", "manager") &&
-              ["dashboard", "orders"].includes(page) && (
+              ["dashboard", "orders", "logo"].includes(page) && (
                 <button
                   className="primary"
                   onClick={() => open({ kind: "order" })}
@@ -2196,6 +2214,79 @@ export default function App() {
                         Następne
                       </button>
                     </div>
+                  )}
+                </section>
+              )}
+              {page === "logo" && (
+                <section className="panel">
+                  <p className="shop-note">
+                    Zamówienie ze Shopera bez logo ma numer sklepu z końcówką -S,
+                    na przykład 317-S, i wchodzi od razu do realizacji. Popcorn z
+                    logo ma końcówkę -L, na przykład 317-L. Zapytanie przychodzi
+                    mailem ze sklepu i czeka tutaj. Akceptacja jest w POPMES.
+                    Ręcznie dodane zamówienie z logo ma numer POPMES z końcówką -L.
+                  </p>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Numer</th>
+                          <th>Klient</th>
+                          <th>Produkt</th>
+                          <th>Status</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(state?.orders || [])
+                          .filter((order) =>
+                            order.items.some((item) => item.custom_label),
+                          )
+                          .map((order) => (
+                            <tr
+                              key={order.id}
+                              onClick={() => setSelected(order.id)}
+                            >
+                              <td>
+                                <strong>{order.number}</strong>
+                              </td>
+                              <td>{order.customer_name}</td>
+                              <td>
+                                {order.items
+                                  .filter((item) => item.custom_label)
+                                  .map((item) => item.name)
+                                  .join(", ")}
+                              </td>
+                              <td>
+                                <Badge status={order.status} />
+                              </td>
+                              <td>
+                                {order.status === "draft" &&
+                                  can("sales", "manager") && (
+                                    <button
+                                      className="primary"
+                                      disabled={busy}
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        action(`orders/${order.id}/confirm/`);
+                                      }}
+                                    >
+                                      Akceptuj
+                                    </button>
+                                  )}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!(state?.orders || []).some((order) =>
+                    order.items.some((item) => item.custom_label),
+                  ) && (
+                    <Empty
+                      title="Brak zapytań z logo"
+                      text="Nowe zapytanie ze sklepu pojawi się tutaj i w mailu."
+                    />
                   )}
                 </section>
               )}
