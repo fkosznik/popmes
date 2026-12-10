@@ -12,6 +12,7 @@ from django.contrib.auth.models import Group
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 from PIL import Image
 from .models import (
@@ -1678,31 +1679,140 @@ class FlowTests(TestCase):
             first = self.post("orders/import/shoper/", {"number": "317"})
             second = self.post("orders/import/shoper/", {"number": "317"})
         self.assertTrue(first.json()["created"])
+        self.assertTrue(first.json()["freshly_confirmed"])
+        self.assertEqual(first.json()["to_produce"], 8)
         self.assertFalse(second.json()["created"])
+        self.assertFalse(second.json()["freshly_confirmed"])
         self.assertEqual(first.json()["id"], second.json()["id"])
         self.assertEqual(Order.objects.count(), 1)
         order = Order.objects.get(pk=first.json()["id"])
-        self.assertIsNone(order.confirmed_at)
+        self.assertIsNotNone(order.confirmed_at)
         self.assertEqual(order.source, "shoper")
         self.assertEqual(order.external_id, "317")
-        self.assertEqual(order.tasks.count(), 0)
+        self.assertEqual(order.tasks.filter(kind="production").count(), 1)
         item = order.items.get()
         self.assertEqual((item.variant_id, item.quantity, item.allocated, item.produced), (self.variant.pk, 8, 0, 0))
         self.assertEqual(second.json()["differences"], [])
 
-    def test_import_updates_draft_quantity_and_reports_difference(self):
-        self.variant.shoper_stock_id = "181"
-        self.variant.save()
-        with patch("core.shoper.fetch_shop_order", return_value=self.shop_order("8")):
-            first = self.post("orders/import/shoper/", {"number": "317"})
-        with patch("core.shoper.fetch_shop_order", return_value=self.shop_order("10")):
+    def test_import_updates_unconfirmed_quantity_then_confirms(self):
+        self.variant.sku = "93"
+        order = self.order(quantity=8, confirm=False)
+        order.internal_notes = "SHOPER:317"
+        order.save(update_fields=["internal_notes"])
+        with patch(
+            "core.shoper.fetch_shop_order",
+            return_value=self.shop_order("10", product="93", stock="", code="93"),
+        ):
             second = self.post("orders/import/shoper/", {"number": "317"})
-        order = Order.objects.get(pk=first.json()["id"])
+        order.refresh_from_db()
         self.assertEqual(order.items.get().quantity, 10)
-        self.assertEqual(order.items.get().allocated, 0)
+        self.assertIsNotNone(order.confirmed_at)
         self.assertTrue(second.json()["applied"])
+        self.assertTrue(second.json()["freshly_confirmed"])
         self.assertEqual(second.json()["differences"][0]["before"], 8)
         self.assertEqual(second.json()["differences"][0]["after"], 10)
+        self.assertEqual(order.tasks.filter(kind="production").count(), 1)
+
+    def test_import_allocates_stock_and_produces_the_rest(self):
+        self.variant.shoper_stock_id = "181"
+        self.variant.save()
+        stock = s.ensure_plain_stock(self.variant)
+        stock.quantity = 3
+        stock.save(update_fields=["quantity"])
+        with patch("core.shoper.fetch_shop_order", return_value=self.shop_order("8")):
+            response = self.post("orders/import/shoper/", {"number": "317"})
+        body = response.json()
+        self.assertTrue(body["confirmed"])
+        self.assertEqual(body["allocated"], 3)
+        self.assertEqual(body["to_produce"], 5)
+        order = Order.objects.get(pk=body["id"])
+        self.assertEqual(order.items.get().allocated, 3)
+        self.assertEqual(order.tasks.filter(kind="production").count(), 1)
+
+    def test_group_report_fills_the_earliest_order_first(self):
+        self.variant.shoper_stock_id = "181"
+        self.variant.save()
+        with patch("core.shoper.fetch_shop_order", side_effect=[self.shop_order("4"), self.shop_order("6")]):
+            first = self.post("orders/import/shoper/", {"number": "317"})
+            second = self.post("orders/import/shoper/", {"number": "318"})
+        Order.objects.filter(pk=first.json()["id"]).update(due_at=timezone.now())
+        Order.objects.filter(pk=second.json()["id"]).update(
+            due_at=timezone.now() + timedelta(days=3)
+        )
+        response = self.post(
+            "production/report/",
+            {
+                "variant_id": self.variant.pk,
+                "custom_label": False,
+                "units": 7,
+                "note": "zmiana",
+            },
+        )
+        self.assertEqual(response.json()["units"], 7)
+        self.assertEqual(len(response.json()["reports"]), 2)
+        self.assertEqual(Order.objects.get(pk=first.json()["id"]).items.get().produced, 4)
+        self.assertEqual(Order.objects.get(pk=second.json()["id"]).items.get().produced, 3)
+
+    def test_newer_import_skips_history_and_keeps_going(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from core.shoper import import_newer_orders
+
+        self.variant.shoper_stock_id = "181"
+        self.variant.save()
+        with patch("core.shoper.list_shop_order_ids") as listed:
+            empty = import_newer_orders(self.admin)
+        self.assertFalse(listed.called)
+        self.assertIsNone(empty["watermark"])
+        self.assertEqual(empty["imported"], [])
+        with patch("core.shoper.fetch_shop_order", return_value=self.shop_order()):
+            self.post("orders/import/shoper/", {"number": "317"})
+
+        def fetch(number):
+            if number == "319":
+                raise ValidationError("Brak wariantu dla pozycji testowej.")
+            return self.shop_order()
+
+        with patch("core.shoper.list_shop_order_ids", return_value=[317, 318, 319]), patch(
+            "core.shoper.fetch_shop_order", side_effect=fetch
+        ):
+            result = import_newer_orders(self.admin)
+        self.assertEqual(
+            sorted(Order.objects.filter(source="shoper").values_list("external_id", flat=True)),
+            ["317", "318"],
+        )
+        self.assertEqual(result["errors"][0]["number"], "319")
+        self.assertEqual(result["watermark"], 317)
+        with self.assertRaises(CommandError):
+            call_command("import_shoper", user="nikt")
+        out = StringIO()
+        with patch("core.shoper.list_shop_order_ids", return_value=[320]), patch(
+            "core.shoper.fetch_shop_order", return_value=self.shop_order()
+        ):
+            call_command("import_shoper", user="admin", stdout=out)
+        self.assertIn("320", Order.objects.filter(source="shoper").values_list("external_id", flat=True))
+        self.assertIn("watermark", out.getvalue())
+
+    def test_shop_list_stops_at_the_watermark(self):
+        pages = {
+            "page=1": {"pages": 2, "list": [{"order_id": "320"}, {"order_id": "319"}]},
+            "page=2": {"pages": 2, "list": [{"order_id": "318"}, {"order_id": "317"}]},
+        }
+
+        def fake_get(_base, _token, path):
+            for key, payload in pages.items():
+                if key in path:
+                    return payload
+            return {"pages": 1, "list": []}
+
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper._get", side_effect=fake_get
+        ):
+            from core.shoper import list_shop_order_ids
+
+            self.assertEqual(list_shop_order_ids(317), [320, 319, 318])
+            self.assertEqual(list_shop_order_ids(400), [])
 
     def test_import_does_not_change_confirmed_order(self):
         self.variant.shoper_stock_id = "181"
@@ -1739,6 +1849,8 @@ class FlowTests(TestCase):
         self.assertFalse(response.json()["created"])
         order.refresh_from_db()
         self.assertEqual(order.external_id, "317")
+        self.assertIsNotNone(order.confirmed_at)
+        self.assertEqual(order.tasks.filter(kind="production").count(), 1)
         self.assertEqual(Order.objects.count(), 1)
 
     def test_import_does_not_reuse_a_longer_shop_number(self):
