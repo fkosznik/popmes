@@ -454,6 +454,54 @@ def production_report(task, user, data):
     return report
 
 
+def production_report_product(user, data):
+    """Report one total for a product. Fill the earliest due orders first."""
+    variant_id = integer(data.get("variant_id"), "Wariant")
+    custom = bool(data.get("custom_label"))
+    units = integer(data.get("units"), "Liczba opakowań")
+    note = str(data.get("note", ""))[:4000]
+    order_q, _space = workspace_filter(user, "order__")
+    base = Task.objects.filter(
+        order_q,
+        kind="production",
+        item__variant_id=variant_id,
+        item__custom_label=custom,
+        order__confirmed_at__isnull=False,
+        order__cancelled_at__isnull=True,
+        order__issued_at__isnull=True,
+    )
+    order_ids = sorted(set(base.values_list("order_id", flat=True)))
+    if not order_ids:
+        raise ValidationError("Nie ma otwartej produkcji tego produktu.")
+    list(Order.objects.select_for_update().filter(pk__in=order_ids).order_by("id"))
+    tasks = list(
+        base.select_related("item", "item__variant", "order", "product").order_by(
+            "order__due_at", "order_id", "id"
+        )
+    )
+    open_tasks = []
+    for task in tasks:
+        task.item = Item.objects.select_for_update().get(pk=task.item_id)
+        if to_produce(task.item) <= 0 or blockers(task):
+            continue
+        open_tasks.append(task)
+    if not open_tasks:
+        raise ValidationError("Nie ma otwartej produkcji tego produktu.")
+    made = []
+    left = units
+    last = len(open_tasks) - 1
+    for index, task in enumerate(open_tasks):
+        need = to_produce(task.item)
+        take = left if index == last else min(left, need)
+        if take <= 0:
+            continue
+        made.append(production_report(task, user, {"units": take, "note": note}))
+        left -= min(take, need)
+        if left <= 0 and index != last:
+            break
+    return {"reports": [row.pk for row in made], "units": units}
+
+
 def packing_report(task, user, data):
     return shipping_report(task, user, data)
 

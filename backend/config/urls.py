@@ -21,6 +21,7 @@ urlpatterns = [
     path("api/orders/<int:pk>/", v.detail),
     path("api/orders/<int:pk>/<str:action>/", v.order_action),
     path("api/tasks/<int:pk>/<str:action>/", v.task_action),
+    path("api/production/report/", v.production_report_product),
     path("api/reports/<int:pk>/correct/", v.correction),
     path("api/items/<int:pk>/labels/", v.upload_label),
     path("api/labels/<int:pk>/approve/", v.approve_label),

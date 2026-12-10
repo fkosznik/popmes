@@ -291,6 +291,12 @@ def task_action(request, pk, action):
     return {"ok": True}
 
 
+@api_view(["POST"])
+@mutation
+def production_report_product(request):
+    s.permit(request.user, "production", "manager")
+    return s.production_report_product(request.user, request.data)
+
 
 @api_view(["POST"])
 @mutation
