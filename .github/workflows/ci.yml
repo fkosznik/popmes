@@ -39,6 +39,7 @@ jobs:
       - name: Secret scan
         run: |
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 detect --source=/repo --redact --config=/repo/.gitleaks.toml --verbose
+          bash scripts/scan-secrets.sh
       - name: Operations and production environment checks
         run: |
           bash scripts/test-ops.sh
