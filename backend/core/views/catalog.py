@@ -26,6 +26,14 @@ from ..presentation import (
 
 from core.views.auth import mutation
 
+@api_view(["POST"])
+@mutation
+def set_save(request):
+    s.permit(request.user, "manager")
+    s.save_set(request.data.get("variant_id"), request.data.get("lines") or [])
+    return {"ok": True}
+
+
 def shell_settings(user):
     space = s.current_workspace(user)
     return {
@@ -111,11 +119,13 @@ def state(request):
         Variant.objects.all().order_by("name"), many=True
     ).data
     recipes = s.recipe_rows()
+    sets = s.set_rows()
     for row in variants:
         level = stock_by_variant.get(row["id"])
         row["stock_quantity"] = level["quantity"] if level else "0"
         row["stock_available"] = level["available"] if level else "0"
         row["recipe"] = recipes.get(row["id"], [])
+        row["set_lines"] = sets.get(row["id"], [])
     return Response(
         {
             "user": user_data(request.user),

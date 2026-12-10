@@ -32,6 +32,7 @@ from .models import (
     Event,
     Shipment,
     ShipmentLine,
+    SetLine,
     StockItem,
     StockMove,
     StockCategory,
@@ -225,11 +226,32 @@ def label_ready(item):
     return bool(label.approved_at) if label else not item.custom_label
 
 
+def is_set_item(item):
+    if not item.pk:
+        return False
+    cache = getattr(item, "_prefetched_objects_cache", {})
+    if "components" in cache:
+        return bool(cache["components"])
+    return item.components.exists()
+
+
 def to_produce(item):
+    if is_set_item(item):
+        return 0
     return max(0, item.quantity - item.allocated - item.produced)
 
 
 def ready_to_ship(item):
+    parts = list(item.components.all()) if item.pk else []
+    if parts:
+        ready = []
+        for part in parts:
+            each = part.quantity // item.quantity
+            if each < 1:
+                return 0
+            have = part.allocated + part.produced - part.packed
+            ready.append(have // each)
+        return max(0, min(ready))
     return max(0, item.allocated + item.produced - item.packed)
 
 
@@ -322,6 +344,77 @@ def snapshot_item(item, variant):
     item.instruction = variant.instruction or "Użyj standardowej etykiety produktu."
 
 
+def create_production_task(item):
+    Task.objects.create(
+        order=item.order,
+        kind="production",
+        product=item.product,
+        product_name=item.name,
+        item=item,
+        instruction=item.variant.product.instruction,
+    )
+
+
+def create_shipping_task(item):
+    Task.objects.create(
+        order=item.order,
+        kind="shipping",
+        product=item.product,
+        product_name=item.name,
+        item=item,
+        instruction=item.instruction,
+    )
+
+
+def explode_set(item):
+    lines = list(
+        item.variant.set_lines.select_related("component__product").order_by("id")
+    )
+    if not lines:
+        return []
+    parts = []
+    for line in lines:
+        component = line.component
+        if not component.active or not component.product.active:
+            raise ValidationError(f"Produkt {component.name} jest nieaktywny.")
+        if component.set_lines.exists():
+            raise ValidationError(
+                f"{component.name} jest zestawem. W składzie może być tylko gotowy popcorn."
+            )
+        part = Item(
+            order=item.order,
+            assembly=item,
+            variant=component,
+            quantity=item.quantity * line.quantity,
+        )
+        snapshot_item(part, component)
+        part.save()
+        parts.append(part)
+    return parts
+
+
+def pack_units(item, units, user, report):
+    parts = list(
+        Item.objects.select_for_update().filter(assembly=item).order_by("id")
+    )
+    if not parts:
+        consumed = remove_finished(item, units, user, report, "Wysłano")
+        item.packed += units
+        item.save(update_fields=["packed"])
+        return consumed
+    for part in parts:
+        each = part.quantity // item.quantity
+        take = units * each
+        ensure_shippable_artwork(part, take)
+        remove_finished(part, take, user, report, "Wysłano")
+        part.packed += take
+        part.save(update_fields=["packed"])
+    item.packed += units
+    item.produced = max(item.produced, item.packed)
+    item.save(update_fields=["packed", "produced"])
+    return []
+
+
 def confirm(order, user):
     ensure_open(order)
     if order.confirmed_at:
@@ -350,26 +443,23 @@ def confirm(order, user):
             raise ValidationError(f"Produkt {variant.name} jest nieaktywny.")
         snapshot_item(item, variant)
         item.save()
+    parts = []
     for item in items:
+        parts.extend(explode_set(item))
+    for item in items:
+        if is_set_item(item):
+            create_shipping_task(item)
+            continue
         allocate_item(item, user, order)
         item.refresh_from_db()
         if to_produce(item) > 0:
-            Task.objects.create(
-                order=order,
-                kind="production",
-                product=item.product,
-                product_name=item.name,
-                item=item,
-                instruction=item.variant.product.instruction,
-            )
-        Task.objects.create(
-            order=order,
-            kind="shipping",
-            product=item.product,
-            product_name=item.name,
-            item=item,
-            instruction=item.instruction,
-        )
+            create_production_task(item)
+        create_shipping_task(item)
+    for part in parts:
+        allocate_item(part, user, order)
+        part.refresh_from_db()
+        if to_produce(part) > 0:
+            create_production_task(part)
     customer = order.customer
     order.customer_snapshot = {
         field: getattr(customer, field)
@@ -532,9 +622,7 @@ def shipping_report(task, user, data):
     ShipmentLine.objects.create(
         shipment=shipment, item=item, units=units, report=report
     )
-    item.packed += units
-    item.save(update_fields=["packed"])
-    consumed = remove_finished(item, units, user, report, "Wysłano")
+    consumed = pack_units(item, units, user, report)
     label_id = label_for_consumed(consumed)
     if label_id:
         report.label_id = label_id
@@ -563,6 +651,8 @@ def ship_order(order, user):
     items = list(Item.objects.select_for_update().filter(order=order).order_by("id"))
     pending = []
     for item in items:
+        if item.assembly_id:
+            continue
         left = item.quantity - item.packed
         if left <= 0:
             continue
@@ -614,9 +704,7 @@ def ship_order(order, user):
         ShipmentLine.objects.create(
             shipment=shipment, item=item, units=units, report=report
         )
-        item.packed += units
-        item.save(update_fields=["packed"])
-        consumed = remove_finished(item, units, user, report, "Wysłano")
+        consumed = pack_units(item, units, user, report)
         label_id = label_for_consumed(consumed)
         if label_id:
             report.label_id = label_id
@@ -1680,6 +1768,55 @@ def consume_recipe(variant, units, user, report):
         )
 
 
+def save_set(variant_id, lines):
+    variant = Variant.objects.filter(pk=variant_id).first()
+    if variant is None:
+        raise ValidationError("Wybierz zestaw z katalogu.")
+    if not isinstance(lines, list) or len(lines) > 40:
+        raise ValidationError("Zestaw może mieć do 40 popcornow.")
+    if SetLine.objects.filter(component=variant).exists():
+        raise ValidationError("Ten popcorn jest już składnikiem innego zestawu.")
+    cleaned = []
+    seen = set()
+    for line in lines:
+        if not isinstance(line, dict):
+            raise ValidationError("Niepoprawny składnik zestawu.")
+        component = Variant.objects.select_related("product").filter(
+            pk=line.get("variant_id")
+        ).first()
+        if component is None:
+            raise ValidationError("Wybierz popcorn z katalogu.")
+        if component.pk == variant.pk:
+            raise ValidationError("Zestaw nie może zawierać samego siebie.")
+        if component.set_lines.exists():
+            raise ValidationError(
+                f"{component.name} jest zestawem. Wybierz gotowy popcorn."
+            )
+        if not component.active or not component.product.active:
+            raise ValidationError(f"Produkt {component.name} jest nieaktywny.")
+        quantity = integer(line.get("quantity"), "Liczba opakowań")
+        if component.pk in seen:
+            raise ValidationError("Ten popcorn jest wpisany dwa razy.")
+        seen.add(component.pk)
+        cleaned.append((component, quantity))
+    SetLine.objects.filter(variant=variant).delete()
+    SetLine.objects.bulk_create(
+        [
+            SetLine(variant=variant, component=component, quantity=quantity)
+            for component, quantity in cleaned
+        ]
+    )
+
+
+def set_rows():
+    rows = {}
+    for line in SetLine.objects.order_by("variant_id", "id"):
+        rows.setdefault(line.variant_id, []).append(
+            {"variant_id": line.component_id, "quantity": line.quantity}
+        )
+    return rows
+
+
 def supplier_rows():
     return Supplier.objects.filter(active=True).order_by("name")
 
@@ -1917,14 +2054,20 @@ def set_stock_quantity(item_id, quantity, user, why, remember=True):
     return stock
 
 
+def set_parent_ids():
+    return Item.objects.exclude(assembly_id=None).values("assembly_id")
+
+
 def annotated_orders(user):
     order_q, _space = workspace_filter(user)
     items = Item.objects.filter(order=OuterRef("pk"))
+    sold = items.filter(assembly_id=None)
+    made = items.exclude(pk__in=set_parent_ids())
     return Order.objects.filter(order_q).annotate(
         has_item=Exists(items),
-        unfinished=Exists(items.filter(packed__lt=F("quantity"))),
+        unfinished=Exists(sold.filter(packed__lt=F("quantity"))),
         needs_production=Exists(
-            items.filter(quantity__gt=F("allocated") + F("produced"))
+            made.filter(quantity__gt=F("allocated") + F("produced"))
         ),
         item_quantity=Sum("items__quantity"),
         item_packed=Sum("items__packed"),
@@ -1960,10 +2103,15 @@ def status_filter_q(name):
 def order_summary_from_query(qs):
     active_q = status_filter_q("producing") | status_filter_q("awaiting_shipment")
     active_ids = qs.filter(active_q).values("pk")
-    totals = Item.objects.filter(order_id__in=active_ids).aggregate(
-        production=Sum(F("quantity") - F("allocated") - F("produced")),
-        packing=Sum(F("quantity") - F("packed")),
-    )
+    rows = Item.objects.filter(order_id__in=active_ids)
+    totals = {
+        "production": rows.exclude(pk__in=set_parent_ids()).aggregate(
+            value=Sum(F("quantity") - F("allocated") - F("produced"))
+        )["value"],
+        "packing": rows.filter(assembly_id=None).aggregate(
+            value=Sum(F("quantity") - F("packed"))
+        )["value"],
+    }
     return {
         "orders": qs.values("pk").distinct().count(),
         "active": qs.filter(active_q).values("pk").distinct().count(),

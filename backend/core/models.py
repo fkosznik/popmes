@@ -104,8 +104,37 @@ class Order(models.Model):
         return f"{base}-L" if logo else base
 
 
+class SetLine(models.Model):
+    """One finished popcorn inside a shop set. Quantity is packs per one set."""
+
+    variant = models.ForeignKey(
+        Variant, related_name="set_lines", on_delete=models.CASCADE
+    )
+    component = models.ForeignKey(
+        Variant, related_name="used_in_sets", on_delete=models.PROTECT
+    )
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["variant", "component"], name="one_component_per_set"
+            ),
+            models.CheckConstraint(
+                condition=Q(quantity__gt=0), name="set_line_positive"
+            ),
+        ]
+
+
 class Item(models.Model):
     order = models.ForeignKey(Order, related_name="items", on_delete=models.CASCADE)
+    assembly = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        related_name="components",
+        on_delete=models.CASCADE,
+    )
     variant = models.ForeignKey(Variant, on_delete=models.PROTECT)
     product = models.ForeignKey(Product, on_delete=models.PROTECT)
     name = models.CharField(max_length=160)

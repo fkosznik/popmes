@@ -50,6 +50,7 @@ export type Variant = {
   stock_quantity: string;
   stock_available: string;
   recipe: { stock_id: number; quantity: string }[];
+  set_lines: { variant_id: number; quantity: number }[];
 };
 export type Customer = {
   delivery_addresses: {
@@ -92,6 +93,8 @@ export type Item = {
   packaging: string;
   instruction: string;
   custom_label: boolean;
+  assembly_id: number | null;
+  is_set: boolean;
   label: Label | null;
   labels: Label[];
 };

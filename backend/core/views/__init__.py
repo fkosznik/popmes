@@ -50,6 +50,7 @@ __all__ = [
     "stock_restore",
     "supplier_update",
     "recipe_save",
+    "set_save",
     "stock_receipt",
 ]
 
@@ -101,5 +102,6 @@ from core.views.stock import stock_edit
 from core.views.stock import stock_delete
 from core.views.stock import stock_restore
 from core.views.stock import supplier_update
+from core.views.catalog import set_save
 from core.views.stock import recipe_save
 from core.views.stock import stock_receipt

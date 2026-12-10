@@ -510,6 +510,10 @@ export default function App() {
     } | null>(null),
     [ordersOffset, setOrdersOffset] = useState(0),
     [catalogTab, setCatalogTab] = useState("variants"),
+    [setDraft, setSetDraft] = useState<{
+      id: number;
+      lines: { variant_id: number; quantity: number }[];
+    } | null>(null),
     [showArchive, setShowArchive] = useState(false);
   const [modal, setModal] = useState<ModalState | null>(null),
     [selected, setSelected] = useState<number | null>(null),
@@ -2664,6 +2668,18 @@ export default function App() {
                     >
                       Smaki / produkty <b>{state.products.length}</b>
                     </button>
+                    <button
+                      className={catalogTab === "sets" ? "active" : ""}
+                      onClick={() => setCatalogTab("sets")}
+                    >
+                      Zestawy{" "}
+                      <b>
+                        {
+                          state.variants.filter((row) => row.set_lines?.length)
+                            .length
+                        }
+                      </b>
+                    </button>
                   </div>
                   <section className="panel">
                     <Toolbar
@@ -2675,7 +2691,20 @@ export default function App() {
                         {showArchive ? "Aktywny katalog" : "Archiwum"}
                       </button>
                     </Toolbar>
-                    {catalogTab === "products" ? (
+                    {catalogTab === "sets" ? (
+                      <SetCatalog
+                        variants={state.variants}
+                        draft={setDraft}
+                        setDraft={setSetDraft}
+                        busy={busy}
+                        save={(variantId, lines) =>
+                          action("sets/", {
+                            variant_id: variantId,
+                            lines,
+                          })
+                        }
+                      />
+                    ) : catalogTab === "products" ? (
                       <div className="catalog-grid">
                         {state.products
                           .filter(
@@ -3631,6 +3660,15 @@ export default function App() {
                   </strong>
                 </div>
                 <Progress value={i.packed} total={i.quantity} />
+                {i.is_set && (
+                  <small>
+                    Na produkcję:{" "}
+                    {detail.items
+                      .filter((part) => part.assembly_id === i.id)
+                      .map((part) => `${part.quantity} × ${part.name}`)
+                      .join(", ") || "brak składu"}
+                  </small>
+                )}
                 <small>
                   Z magazynu {i.allocated} · wyprodukowane {i.produced} · gotowe
                   do wysyłki {shipReady(i)}
@@ -6069,6 +6107,140 @@ function DeliveryAddresses({
       ))}
       {addresses.length === 0 && (
         <p className="form-help">Dodaj co najmniej jeden adres dostawy.</p>
+      )}
+    </div>
+  );
+}
+
+function SetCatalog({
+  variants,
+  draft,
+  setDraft,
+  busy,
+  save,
+}: {
+  variants: Variant[];
+  draft: { id: number; lines: { variant_id: number; quantity: number }[] } | null;
+  setDraft: (
+    value: { id: number; lines: { variant_id: number; quantity: number }[] } | null,
+  ) => void;
+  busy: boolean;
+  save: (
+    variantId: number,
+    lines: { variant_id: number; quantity: number }[],
+  ) => void;
+}) {
+  const popcorns = variants.filter(
+    (row) => row.active && !(row.set_lines || []).length,
+  );
+  const listed = variants.filter(
+    (row) =>
+      (row.set_lines || []).length > 0 ||
+      /zestaw|box|kit/i.test(row.name),
+  );
+  const chosen = variants.find((row) => row.id === draft?.id);
+  return (
+    <div className="set-editor">
+      <p className="form-help">
+        Zestaw zostaje jedną pozycją zamówienia i wysyłki. Na produkcję idą
+        popcorny ze składu, razy liczba zestawów.
+      </p>
+      <label>
+        Zestaw z katalogu
+        <select
+          value={draft?.id || ""}
+          onChange={(event) => {
+            const id = Number(event.target.value);
+            const variant = variants.find((row) => row.id === id);
+            if (!variant) {
+              setDraft(null);
+              return;
+            }
+            setDraft({
+              id,
+              lines: (variant.set_lines || []).map((line) => ({ ...line })),
+            });
+          }}
+        >
+          <option value="">Wybierz zestaw</option>
+          {(listed.length ? listed : variants.filter((row) => row.active)).map(
+            (row) => (
+              <option key={row.id} value={row.id}>
+                {row.name} · {row.sku}
+              </option>
+            ),
+          )}
+        </select>
+      </label>
+      {draft && chosen && (
+        <>
+          {draft.lines.map((line, index) => (
+            <div className="form-grid" key={`${line.variant_id}-${index}`}>
+              <Field label="Popcorn">
+                <select
+                  value={line.variant_id || ""}
+                  onChange={(event) => {
+                    const next = draft.lines.slice();
+                    next[index] = {
+                      ...line,
+                      variant_id: Number(event.target.value),
+                    };
+                    setDraft({ ...draft, lines: next });
+                  }}
+                >
+                  <option value="">Wybierz popcorn</option>
+                  {popcorns
+                    .filter((row) => row.id !== chosen.id)
+                    .map((row) => (
+                      <option key={row.id} value={row.id}>
+                        {row.name} · {row.sku}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <Field label="Sztuk w jednym zestawie">
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={line.quantity}
+                  onChange={(event) => {
+                    const next = draft.lines.slice();
+                    next[index] = {
+                      ...line,
+                      quantity: Number(event.target.value),
+                    };
+                    setDraft({ ...draft, lines: next });
+                  }}
+                />
+              </Field>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setDraft({
+                ...draft,
+                lines: [...draft.lines, { variant_id: 0, quantity: 1 }],
+              })
+            }
+          >
+            Dodaj popcorn
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() =>
+              save(
+                draft.id,
+                draft.lines.filter((line) => line.variant_id && line.quantity > 0),
+              )
+            }
+          >
+            Zapisz skład
+          </button>
+        </>
       )}
     </div>
   );

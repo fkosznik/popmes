@@ -91,12 +91,14 @@ def ordered_labels(item):
     return labels
 
 
-def item_data(item):
+def item_data(item, is_set=False):
     labels = ordered_labels(item)
     return {
         "id": item.pk,
         "variant_id": item.variant_id,
         "product_id": item.product_id,
+        "assembly_id": item.assembly_id,
+        "is_set": is_set,
         "name": item.name,
         "product_name": item.product_name,
         "weight_g": str(item.weight_g),
@@ -309,6 +311,9 @@ def order_data(order):
     items = list(order.items.all())
     tasks = list(order.tasks.all())
     customer = order_customer(order)
+    parent_ids = {item.assembly_id for item in items if item.assembly_id}
+    sold = [item for item in items if item.assembly_id is None]
+    made = [item for item in items if item.pk not in parent_ids]
     return {
         "id": order.pk,
         "number": order.number,
@@ -327,11 +332,11 @@ def order_data(order):
         "production_notes": order.production_notes,
         "packing_notes": order.packing_notes,
         "internal_notes": order.internal_notes,
-        "items": [item_data(i) for i in items],
-        "units": sum(i.quantity for i in items),
-        "produced": sum(i.produced for i in items),
-        "allocated": sum(i.allocated for i in items),
-        "packed": sum(i.packed for i in items),
+        "items": [item_data(i, i.pk in parent_ids) for i in items],
+        "units": sum(i.quantity for i in sold),
+        "produced": sum(i.produced for i in made),
+        "allocated": sum(i.allocated for i in made),
+        "packed": sum(i.packed for i in sold),
         "target_g": str(sum(t.target_g for t in tasks if t.kind == "production")),
         "produced_g": str(sum(t.produced_g for t in tasks if t.kind == "production")),
         "deficits": deficits(order) if order.confirmed_at else [],
