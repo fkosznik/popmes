@@ -51,6 +51,11 @@ __all__ = [
     "supplier_update",
     "recipe_save",
     "set_save",
+    "board",
+    "board_create",
+    "board_save",
+    "board_move",
+    "board_delete",
     "stock_receipt",
 ]
 
@@ -103,5 +108,10 @@ from core.views.stock import stock_delete
 from core.views.stock import stock_restore
 from core.views.stock import supplier_update
 from core.views.catalog import set_save
+from core.views.board import board
+from core.views.board import board_create
+from core.views.board import board_save
+from core.views.board import board_move
+from core.views.board import board_delete
 from core.views.stock import recipe_save
 from core.views.stock import stock_receipt
