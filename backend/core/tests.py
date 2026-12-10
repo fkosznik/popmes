@@ -1643,7 +1643,7 @@ class FlowTests(TestCase):
                 "sku": "NOWY30",
                 "name": "Nowy 30",
                 "weight_g": "30",
-                "shoper_stock_id": "181",
+                "shoper_stock_id": "9001",
                 "shoper_product_id": "93",
             },
         )
@@ -1651,7 +1651,7 @@ class FlowTests(TestCase):
             StockItem.objects.filter(variant_id=variant.data["id"]).exists()
         )
         stored = Variant.objects.get(pk=variant.data["id"])
-        self.assertEqual(stored.shoper_stock_id, "181")
+        self.assertEqual(stored.shoper_stock_id, "9001")
         self.assertEqual(stored.shoper_product_id, "93")
         self.post(f"catalog/products/{created.data['id']}/delete/")
         self.assertFalse(Product.objects.get(code="NOWY").active)
@@ -1710,7 +1710,7 @@ class FlowTests(TestCase):
         self.assertTrue(StockItem.objects.get(pk=kept).archived)
 
 
-    def shop_order(self, quantity="8", stock="181", product="93", code="5908047933914"):
+    def shop_order(self, quantity="8", stock="9001", product="8001", code="SKU-TEST"):
         return {
             "external_id": "317",
             "email": "buyer@example.com",
@@ -1729,14 +1729,14 @@ class FlowTests(TestCase):
                     "product_id": product,
                     "stock_id": stock,
                     "code": code,
-                    "name": "Słony karmel",
+                    "name": "Wariant testowy",
                     "quantity": quantity,
                 }
             ],
         }
 
     def test_import_creates_one_draft_and_repeat_finds_it(self):
-        self.variant.shoper_stock_id = "181"
+        self.variant.shoper_stock_id = "9001"
         self.variant.save()
         remote = self.shop_order()
         with patch("core.shoper.fetch_shop_order", return_value=remote):
@@ -1780,7 +1780,7 @@ class FlowTests(TestCase):
 
     def test_logo_shop_order_waits_for_acceptance(self):
         self.variant.custom_label = True
-        self.variant.shoper_stock_id = "181"
+        self.variant.shoper_stock_id = "9001"
         self.variant.save()
         with patch("core.shoper.fetch_shop_order", return_value=self.shop_order("4")):
             response = self.post("orders/import/shoper/", {"number": "317"})
@@ -1804,7 +1804,7 @@ class FlowTests(TestCase):
         self.assertTrue(manual.number.startswith("ZAM-"))
 
     def test_import_allocates_stock_and_produces_the_rest(self):
-        self.variant.shoper_stock_id = "181"
+        self.variant.shoper_stock_id = "9001"
         self.variant.save()
         stock = s.ensure_plain_stock(self.variant)
         stock.quantity = 3
@@ -1820,7 +1820,7 @@ class FlowTests(TestCase):
         self.assertEqual(order.tasks.filter(kind="production").count(), 1)
 
     def test_group_report_fills_the_earliest_order_first(self):
-        self.variant.shoper_stock_id = "181"
+        self.variant.shoper_stock_id = "9001"
         self.variant.save()
         with patch("core.shoper.fetch_shop_order", side_effect=[self.shop_order("4"), self.shop_order("6")]):
             first = self.post("orders/import/shoper/", {"number": "317"})
@@ -1849,7 +1849,7 @@ class FlowTests(TestCase):
         from django.core.management.base import CommandError
         from core.shoper import import_newer_orders
 
-        self.variant.shoper_stock_id = "181"
+        self.variant.shoper_stock_id = "9001"
         self.variant.save()
         with patch("core.shoper.list_shop_order_ids") as listed:
             empty = import_newer_orders(self.admin)
@@ -1905,7 +1905,7 @@ class FlowTests(TestCase):
             self.assertEqual(list_shop_order_ids(400), [])
 
     def test_import_does_not_change_confirmed_order(self):
-        self.variant.shoper_stock_id = "181"
+        self.variant.shoper_stock_id = "9001"
         self.variant.save()
         with patch("core.shoper.fetch_shop_order", return_value=self.shop_order("8")):
             first = self.post("orders/import/shoper/", {"number": "317"})
@@ -1932,7 +1932,7 @@ class FlowTests(TestCase):
         order.save(update_fields=["internal_notes"])
         with patch(
             "core.shoper.fetch_shop_order",
-            return_value=self.shop_order(product="93", stock="181", code="5908047933914"),
+            return_value=self.shop_order(product="8001", stock="9001", code="SKU-TEST"),
         ):
             response = self.post("orders/import/shoper/", {"number": "317"})
         self.assertEqual(response.json()["id"], order.pk)
@@ -1944,7 +1944,7 @@ class FlowTests(TestCase):
         self.assertEqual(Order.objects.count(), 1)
 
     def test_import_does_not_reuse_a_longer_shop_number(self):
-        self.variant.shoper_stock_id = "181"
+        self.variant.shoper_stock_id = "9001"
         self.variant.save()
         other = self.order(quantity=1, confirm=False)
         other.internal_notes = "SHOPER:3170"
