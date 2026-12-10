@@ -41,7 +41,8 @@ raw = subprocess.check_output(
     cwd=root,
     env=env,
 )
-backend = json.loads(raw)["services"]["backend"]["environment"]
+services = json.loads(raw)["services"]
+backend = services["backend"]["environment"]
 forbidden = {
     "POSTGRES_MIGRATE_PASSWORD",
     "POSTGRES_MIGRATE_USER",
@@ -58,6 +59,17 @@ if backend.get("POPMES_ENV") != "production":
     sys.exit(1)
 if backend.get("POSTGRES_USER") != "popmes_app":
     print("Production backend is not using the restricted application role name")
+    sys.exit(1)
+shop = services["shop-import"]["environment"]
+shop_present = sorted(forbidden.intersection(shop))
+if shop_present:
+    print("Shop import environment contains forbidden names:", ", ".join(shop_present))
+    sys.exit(1)
+if shop.get("POSTGRES_USER") != "popmes_app":
+    print("Shop import is not using the restricted application role name")
+    sys.exit(1)
+if "SHOPER_TOKEN" not in shop:
+    print("Shop import is missing SHOPER_TOKEN")
     sys.exit(1)
 database = json.loads(raw)["services"]["database"]["environment"]
 if "POSTGRES_MIGRATE_PASSWORD" in database or "POSTGRES_APP_PASSWORD" in database:
