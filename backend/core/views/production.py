@@ -39,7 +39,7 @@ def stock_action(request, pk):
             raise ValidationError("Wybierz inne zatwierdzone zamówienie.")
         s.ensure_open(target)
         if not target.items.filter(product=batch.product).exists():
-            raise ValidationError("Smak partii nie pasuje do zamówienia.")
+            raise ValidationError("Produkt partii nie pasuje do zamówienia.")
         # Transfer the full remaining balance, retaining original batch identity.
         grams = batch.available_g
         if grams <= 0:
@@ -77,7 +77,7 @@ def stock_action(request, pk):
         s.event(
             source,
             request.user,
-            "Rozchód popcornu",
+            "Rozchód produktu",
             batch=batch.number,
             grams=str(grams),
             reason=why,

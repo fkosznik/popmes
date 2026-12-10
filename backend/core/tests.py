@@ -47,9 +47,9 @@ class FlowTests(TestCase):
         )
         self.client = APIClient()
         self.client.force_login(self.admin)
-        self.product = Product.objects.create(code="SMK", name="Smak testowy")
+        self.product = Product.objects.create(code="SMK", name="Produkt testowy A")
         self.variant = Variant.objects.create(
-            product=self.product, sku="SMK30", name="Smak testowy 30", weight_g=30
+            product=self.product, sku="SMK30", name="Produkt testowy A 30", weight_g=30
         )
         self.customer = Customer.objects.create(
             name="Firma testowa",
@@ -134,8 +134,8 @@ class FlowTests(TestCase):
         self.assertEqual(s.status(order), "issued")
         self.post(f"tasks/{p.pk}/report/", {"units": 1}, expected=400)
 
-    def test_set_confirmation_produces_the_popcorn_not_the_box(self):
-        other = Product.objects.create(code="INN", name="Inny smak")
+    def test_set_confirmation_produces_components_not_the_box(self):
+        other = Product.objects.create(code="INN", name="Inny produkt")
         salt = Variant.objects.create(
             product=other, sku="INN30", name="Inny 30", weight_g=30
         )
@@ -213,9 +213,9 @@ class FlowTests(TestCase):
         self.assertEqual(item.produced, 4)
         self.assertEqual((stock.quantity, stock.reserved), (4, 4))
 
-    def test_flavor_grouping_and_frozen_snapshot(self):
+    def test_product_grouping_and_frozen_snapshot(self):
         variant2 = Variant.objects.create(
-            product=self.product, sku="SMK100", name="Smak testowy 100", weight_g=100
+            product=self.product, sku="SMK100", name="Produkt testowy A 100", weight_g=100
         )
         r = self.post(
             "orders/save/",
@@ -545,7 +545,7 @@ class FlowTests(TestCase):
         self.customer.phone = "500600700"
         self.customer.save()
         other = Variant.objects.create(
-            product=self.product, sku="SMK100B", name="Smak testowy B", weight_g=30
+            product=self.product, sku="SMK100B", name="Produkt testowy B", weight_g=30
         )
         response = self.post(
             "orders/save/",
@@ -694,7 +694,7 @@ class FlowTests(TestCase):
         order = self.order(10)
         production, packing = self.tasks(order)
         self.post(f"tasks/{production.pk}/report/", {"units": 4})
-        stock = StockItem.objects.get(variant=self.variant, group="popcorn")
+        stock = StockItem.objects.get(variant=self.variant, group="finished_goods")
         self.assertEqual(stock.quantity, 4)
         self.post(f"tasks/{packing.pk}/report/", {"units": 3})
         stock.refresh_from_db()
@@ -810,12 +810,12 @@ class FlowTests(TestCase):
         self.post(f"reports/{report}/correct/", {"reason": "Cofnięcie produkcji"})
         sugar.refresh_from_db()
         self.assertEqual(sugar.quantity, Decimal("1.000"))
-        popcorn = StockItem.objects.get(variant=self.variant)
+        finished = StockItem.objects.get(variant=self.variant)
         self.post(
             "recipes/",
             {
                 "variant_id": self.variant.pk,
-                "lines": [{"stock_id": popcorn.pk, "quantity": "1"}],
+                "lines": [{"stock_id": finished.pk, "quantity": "1"}],
             },
             expected=400,
         )
@@ -1005,8 +1005,8 @@ class FlowTests(TestCase):
         plain = StockItem.objects.get(variant=self.variant, artwork_sha256="")
         StockItem.objects.create(
             code="UNK-LEGACY",
-            name="Smak testowy 30 · grafika nieznana",
-            group="popcorn",
+            name="Produkt testowy A 30 · grafika nieznana",
+            group="finished_goods",
             unit="szt",
             quantity=8,
             variant=self.variant,
@@ -1188,7 +1188,7 @@ class FlowTests(TestCase):
     def test_stock_of_other_weight_cannot_cover_order(self):
         from .models import StockItem
         other_variant = Variant.objects.create(
-            product=self.product, sku="SMK100-OTHER", name="Smak testowy 100g", weight_g=100)
+            product=self.product, sku="SMK100-OTHER", name="Produkt testowy A 100g", weight_g=100)
         s.sync_catalog_stock()
         stock = StockItem.objects.get(variant=other_variant)
         self.post(f"stock/{stock.pk}/", {"quantity": "20", "reason": "Initial"})
@@ -1297,9 +1297,9 @@ class FlowTests(TestCase):
         self.assertEqual(detail.data["supplier"]["phone"], "500100200")
         self.assertEqual(detail.data["variant"], None)
         self.assertTrue(detail.data["moves"])
-        popcorn = StockItem.objects.get(variant=self.variant)
+        finished = StockItem.objects.get(variant=self.variant)
         self.post(
-            f"stock/{popcorn.pk}/edit/",
+            f"stock/{finished.pk}/edit/",
             {
                 "name": "Inna nazwa",
                 "category_id": sugar.category_id,
@@ -1307,25 +1307,25 @@ class FlowTests(TestCase):
             },
             expected=400,
         )
-        profile = self.client.get(f"/api/stock/{popcorn.pk}/detail/")
+        profile = self.client.get(f"/api/stock/{finished.pk}/detail/")
         self.assertEqual(profile.status_code, 200, profile.content)
         self.assertEqual(profile.data["variant"]["sku"], self.variant.sku)
         category_id = self.post("stock/categories/", {"name": "Przyprawy"}).data["id"]
         item_id = self.post(
             "stock/products/",
-            {"category_id": category_id, "name": "Cynamon", "unit": "kg"},
+            {"category_id": category_id, "name": "Materiał testowy A", "unit": "kg"},
         ).data["id"]
         self.post(
             f"stock/{item_id}/edit/",
             {
-                "name": "Cynamon mielony",
+                "name": "Materiał testowy A mielony",
                 "category_id": category_id,
                 "unit": "szt",
                 "supplier_id": None,
             },
         )
         item = StockItem.objects.get(pk=item_id)
-        self.assertEqual(item.name, "Cynamon mielony")
+        self.assertEqual(item.name, "Materiał testowy A mielony")
         self.assertEqual(item.unit, "szt")
         self.assertIsNone(item.supplier_id)
         self.post(
@@ -1455,6 +1455,7 @@ class FlowTests(TestCase):
         )
         self.client.force_login(self.admin)
         home = self.client.get("/api/state/")
+        # Migration 0010 seeds the historical default name; production orgs keep theirs.
         self.assertEqual(home.data["organization"]["name"], "POPME")
         self.assertEqual(home.data["organization"]["theme"], "plum")
         self.assertEqual(len(home.data["workspaces"]), 1)
@@ -1462,16 +1463,16 @@ class FlowTests(TestCase):
         saved = self.post(
             "organization/",
             {
-                "name": "Popcornownia",
+                "name": "Organizacja testowa",
                 "default_language": "en",
                 "theme": "teal",
             },
         )
-        self.assertEqual(saved.data["name"], "Popcornownia")
+        self.assertEqual(saved.data["name"], "Organizacja testowa")
         self.post("organization/", {"name": "  ", "default_language": "pl", "theme": "plum"}, expected=400)
         self.post(
             "organization/",
-            {"name": "Popcornownia", "default_language": "xx", "theme": "teal"},
+            {"name": "Organizacja testowa", "default_language": "xx", "theme": "teal"},
             expected=400,
         )
         created = self.post("workspaces/", {"name": "Hala 2"})
@@ -1634,7 +1635,7 @@ class FlowTests(TestCase):
         self.product.refresh_from_db()
         self.assertTrue(self.product.active)
         created = self.post(
-            "catalog/products/", {"code": "NOWY", "name": "Nowy smak"}
+            "catalog/products/", {"code": "NOWY", "name": "Nowy produkt"}
         )
         variant = self.post(
             "catalog/variants/",
@@ -1729,7 +1730,7 @@ class FlowTests(TestCase):
                     "product_id": product,
                     "stock_id": stock,
                     "code": code,
-                    "name": "Słony karmel",
+                    "name": "Produkt testowy A",
                     "quantity": quantity,
                 }
             ],

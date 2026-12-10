@@ -24,7 +24,7 @@ Jeden modułowy backend zachowuje transakcje między zamówieniem, partią i pak
 
 ## Model procesu
 
-Zamówienie ma pozycje utrwalające produkt, gramaturę i instrukcję. Zatwierdzenie tworzy produkcję per smak i pakowanie per pozycja. Produkcja przyjmuje masę do partii; pakowanie tworzy ujemne ruchy partii i zwiększa liczbę dobrych sztuk.
+Zamówienie ma pozycje utrwalające produkt, gramaturę i instrukcję. Zatwierdzenie tworzy produkcję per produkt i pakowanie per pozycja. Produkcja przyjmuje masę do partii; pakowanie tworzy ujemne ruchy partii i zwiększa liczbę dobrych sztuk.
 
 Batch.available_g, Task.produced_g i Item.packed są saldami aktualizowanymi transakcyjnie; nie są bezpośrednio edytowalne przez API. Ruchy, raporty i korekty pozwalają odtworzyć powód zmiany. Dostępny zapas nie może być ujemny również na poziomie CHECK w bazie. Przepływ identyfikuje partie produktu gotowego, nie partie surowców.
 
