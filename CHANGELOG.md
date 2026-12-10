@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Program nie tworzy przykładowego katalogu, surowców ani zamówień demonstracyjnych. Oferta i stany są tylko w bazie.
+- Import zamówienia Shopera po numerze, także z listy zamówień, zapisuje szkic albo znajduje ten sam rekord i pokazuje różnicę ilości. Nie zatwierdza zamówienia i nie rusza magazynu.
 
 Kolejne zmiany trafiają tutaj, zanim dostaną numer wydania.
 

@@ -47,6 +47,8 @@ services:
       SECURE_HSTS_INCLUDE_SUBDOMAINS: ${SECURE_HSTS_INCLUDE_SUBDOMAINS:-0}
       LOGIN_IP_LIMIT: ${LOGIN_IP_LIMIT:-30}
       LOGIN_ACCOUNT_LIMIT: ${LOGIN_ACCOUNT_LIMIT:-10}
+      SHOPER_BASE_URL: ${SHOPER_BASE_URL:-}
+      SHOPER_TOKEN: ${SHOPER_TOKEN:-}
     logging:
       driver: json-file
       options:
