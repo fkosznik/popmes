@@ -1584,11 +1584,16 @@ class FlowTests(TestCase):
                 "sku": "NOWY30",
                 "name": "Nowy 30",
                 "weight_g": "30",
+                "shoper_stock_id": "181",
+                "shoper_product_id": "93",
             },
         )
         self.assertTrue(
             StockItem.objects.filter(variant_id=variant.data["id"]).exists()
         )
+        stored = Variant.objects.get(pk=variant.data["id"])
+        self.assertEqual(stored.shoper_stock_id, "181")
+        self.assertEqual(stored.shoper_product_id, "93")
         self.post(f"catalog/products/{created.data['id']}/delete/")
         self.assertFalse(Product.objects.get(code="NOWY").active)
         self.assertTrue(Variant.objects.filter(sku="NOWY30").exists())

@@ -4296,6 +4296,14 @@ export default function App() {
                     </strong>
                   </div>
                   <div>
+                    <small>Shoper, stan</small>
+                    <strong>{focusedVariant.shoper_stock_id || "—"}</strong>
+                  </div>
+                  <div>
+                    <small>Shoper, produkt</small>
+                    <strong>{focusedVariant.shoper_product_id || "—"}</strong>
+                  </div>
+                  <div>
                     <small>W magazynie</small>
                     <strong>
                       {fmt.format(Number(focusedVariant.stock_quantity || 0))}{" "}
@@ -4552,6 +4560,8 @@ export default function App() {
                           weight_g: num(f.get("weight_g")),
                           product: Number(d.product),
                           custom_label: f.has("custom_label"),
+                          shoper_stock_id: String(d.shoper_stock_id || ""),
+                          shoper_product_id: String(d.shoper_product_id || ""),
                         }
                       : {}),
                   };
@@ -5884,6 +5894,30 @@ function CatalogForm({
             <Field label="Instrukcja pakowania / standardowej etykiety" wide>
               <textarea name="instruction" defaultValue={v?.instruction} />
             </Field>
+            <Field label="Numer stanu w Shoperze">
+              <input
+                name="shoper_stock_id"
+                inputMode="numeric"
+                autoComplete="off"
+                defaultValue={v?.shoper_stock_id || ""}
+                placeholder="np. 181"
+              />
+            </Field>
+            <Field label="Numer produktu w Shoperze">
+              <input
+                name="shoper_product_id"
+                inputMode="numeric"
+                autoComplete="off"
+                defaultValue={v?.shoper_product_id || ""}
+                placeholder="np. 93"
+              />
+            </Field>
+            <p className="form-help wide">
+              Numer stanu łączy wariant z pozycją w sklepie. Jak SKU jest takie
+              samo jak kod produktu w Shoperze, numer stanu może zostać pusty.
+              Przy popcornie z logo zaznacz personalizowaną etykietę, wtedy
+              zamówienie dostaje końcówkę -L i czeka na akceptację.
+            </p>
             <label className="check-field wide">
               <input
                 name="custom_label"
