@@ -533,6 +533,46 @@ class Workspace(models.Model):
         ]
 
 
+class Assignment(models.Model):
+    """A staff card on the work board, separate from a production order task."""
+
+    workspace = models.ForeignKey(
+        Workspace, on_delete=models.CASCADE, related_name="assignments"
+    )
+    title = models.CharField(max_length=160)
+    detail = models.TextField(blank=True)
+    assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="assignments",
+    )
+    column = models.CharField(max_length=12, default="todo")
+    position = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_assignments",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(column__in=["todo", "doing", "done"]),
+                name="assignment_column",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["workspace", "column", "position"],
+                name="assignment_board_order",
+            )
+        ]
+
+
 class Profile(models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile"
