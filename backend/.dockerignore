@@ -3,3 +3,10 @@ __pycache__
 *.sqlite3
 media
 .env
+.env.*
+*.key
+*.p12
+*.pfx
+*.pem
+*.dump
+*.backup
