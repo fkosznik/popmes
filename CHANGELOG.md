@@ -6,6 +6,7 @@
 - Import zamówienia Shopera po numerze, także z listy zamówień, zapisuje szkic albo znajduje ten sam rekord i pokazuje różnicę ilości. Nie zatwierdza zamówienia i nie rusza magazynu.
 - pypdf jest podniesiony do 6.21.4, bo audyt zależności zgłaszał podatności w 6.21.2.
 - Obraz strony bierze nginx z Alpine, bo pakiet z nginx.org zostaje przy podatnej wersji 1.28.3-r1.
+- Test przeglądarki grafiki wraca z katalogu na listę zamówień i zakłada wariant z etykietą. Test zgłoszenia produkcji sam tworzy otwarte zlecenie, bo świeża baza nie ma już zamówień demonstracyjnych.
 
 Kolejne zmiany trafiają tutaj, zanim dostaną numer wydania.
 

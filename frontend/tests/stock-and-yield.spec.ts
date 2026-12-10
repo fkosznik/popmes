@@ -33,6 +33,38 @@ test("zgłoszenie produkcji nie ogranicza ilości do zamówienia", async ({
   page,
 }) => {
   await login(page);
+  await page
+    .getByRole("button", { name: "Zamówienia", exact: false })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: "Nowe zamówienie", exact: true })
+    .click();
+  const customer = page.getByRole("combobox", { name: "Klient", exact: true });
+  const cid = await customer
+    .locator("option")
+    .filter({ hasText: "E2E ·" })
+    .last()
+    .getAttribute("value");
+  await customer.selectOption(cid!);
+  await page.getByLabel("Sposób odbioru").selectOption("courier");
+  const address = page.getByRole("combobox", { name: /Adres dostawy/ });
+  const addressId = await address
+    .locator("option")
+    .filter({ hasText: "Sklep" })
+    .first()
+    .getAttribute("value");
+  await address.selectOption(addressId!);
+  await page.getByLabel("Termin gotowości").fill("2026-12-01T15:00");
+  await page.getByRole("button", { name: "30 g", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Smak 1", exact: true })
+    .selectOption({ label: "Smak testowy" });
+  await page.getByLabel("Ilość 1").fill("100");
+  await page
+    .getByRole("button", { name: "Zatwierdź do realizacji", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: /^Produkcja/ }).click();
   const report = page
     .getByRole("button", { name: "Zgłoś opakowania", disabled: false })
