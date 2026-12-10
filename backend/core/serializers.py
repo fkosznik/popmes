@@ -25,6 +25,12 @@ class VariantSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Masa musi być dodatnia.")
         return value
 
+    def validate_shoper_product_id(self, value):
+        return (value or "").strip() or None
+
+    def validate_shoper_stock_id(self, value):
+        return (value or "").strip() or None
+
 
 def format_delivery_address(data):
     street = data["street"].strip()

@@ -26,6 +26,8 @@ class Variant(models.Model):
     custom_label = models.BooleanField(default=False)
     instruction = models.TextField(blank=True)
     active = models.BooleanField(default=True)
+    shoper_product_id = models.CharField(max_length=40, null=True, blank=True, unique=True)
+    shoper_stock_id = models.CharField(max_length=40, null=True, blank=True, unique=True)
 
     class Meta:
         constraints = [
@@ -67,6 +69,8 @@ class Order(models.Model):
     cancelled_at = models.DateTimeField(null=True)
     hold_reason = models.TextField(blank=True)
     version = models.PositiveIntegerField(default=1)
+    source = models.CharField(max_length=20, blank=True, default="")
+    external_id = models.CharField(max_length=40, blank=True, default="")
     workspace = models.ForeignKey(
         "Workspace",
         null=True,
@@ -81,6 +85,14 @@ class Order(models.Model):
             models.Index(fields=["confirmed_at"], name="order_confirmed_at"),
             models.Index(fields=["cancelled_at", "issued_at"], name="order_open_flags"),
             models.Index(fields=["workspace", "due_at", "id"], name="order_workspace_due"),
+            models.Index(fields=["source", "external_id"], name="order_external_lookup"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "external_id"],
+                condition=~Q(external_id=""),
+                name="order_one_external_id",
+            )
         ]
 
     @property
