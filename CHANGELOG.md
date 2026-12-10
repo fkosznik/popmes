@@ -4,6 +4,8 @@
 
 - Program nie tworzy przykładowego katalogu, surowców ani zamówień demonstracyjnych. Oferta i stany są tylko w bazie.
 - Import zamówienia Shopera po numerze, także z listy zamówień, zapisuje szkic albo znajduje ten sam rekord i pokazuje różnicę ilości. Nie zatwierdza zamówienia i nie rusza magazynu.
+- pypdf jest podniesiony do 6.21.4, bo audyt zależności zgłaszał podatności w 6.21.2.
+- Obraz strony podnosi nginx, bo skan obrazu zgłaszał w nim krytyczne podatności.
 
 Kolejne zmiany trafiają tutaj, zanim dostaną numer wydania.
 
