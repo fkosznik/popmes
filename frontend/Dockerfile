@@ -10,7 +10,8 @@ FROM nginx:1.28-alpine
 # nginx.conf back: it loads conf.d inside http, which the HTTPS overlay uses.
 RUN cp /etc/nginx/nginx.conf /tmp/nginx.origin.conf \
  && apk upgrade --no-cache libcrypto3 libssl3 brotli-libs \
- && apk add --no-cache --upgrade nginx \
+ && apk del --no-cache $(apk info -q | grep '^nginx') \
+ && apk add --no-cache nginx \
  && cp /tmp/nginx.origin.conf /etc/nginx/nginx.conf \
  && apk info -e 'nginx>=1.28.3-r8'
 COPY nginx.conf /etc/nginx/conf.d/default.conf
