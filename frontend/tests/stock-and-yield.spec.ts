@@ -65,6 +65,7 @@ test("zgłoszenie produkcji nie ogranicza ilości do zamówienia", async ({
     .getByRole("button", { name: "Zatwierdź do realizacji", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("button", { name: "Zamknij szczegóły" }).click();
   await page.getByRole("button", { name: /^Produkcja/ }).click();
   const report = page
     .getByRole("button", { name: "Zgłoś opakowania", disabled: false })
