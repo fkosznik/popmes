@@ -13,6 +13,7 @@
 - W katalogu jest sekcja Zestawy. Skład to gotowe wyroby. Nowe zamówienie wysyła na produkcję te wyroby, a zestaw zostaje jedną pozycją wysyłki.
 - Usługa `shop-import` co minutę pobiera zamówienia Shopera nowsze niż ostatnie zapisane. Pusta baza nie ściąga historii; pierwsze zamówienie pobiera się ręcznie.
 - Widok produkcji sumuje ten sam wariant, wielkość i rodzaj etykiety. Kilka zamówień tego samego wariantu widać jako jedną pozycję. Zgłoszenie dzieli sztuki od najbliższego terminu. Personalizacja i inna wielkość zostają osobno.
+- Przykładowy adres sklepu w `.env.example` używa example.invalid. Skan śledzonych plików odrzuca klucze, dumpy i pliki `.env` inne niż szablon.
 - pypdf jest podniesiony do 6.21.4, bo audyt zależności zgłaszał podatności w 6.21.2.
 - Obraz strony bierze nginx z Alpine, bo pakiet z nginx.org zostaje przy podatnej wersji 1.28.3-r1.
 - Test przeglądarki grafiki wraca z katalogu na listę zamówień i zakłada wariant z etykietą. Test zgłoszenia produkcji sam tworzy otwarte zlecenie i zamyka szczegóły zamówienia, bo świeża baza nie ma już zamówień demonstracyjnych, a otwarta szuflada zasłania menu.
