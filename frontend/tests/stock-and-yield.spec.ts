@@ -58,8 +58,8 @@ test("zgłoszenie produkcji nie ogranicza ilości do zamówienia", async ({
   await page.getByLabel("Termin gotowości").fill("2026-12-01T15:00");
   await page.getByRole("button", { name: "30 g", exact: true }).click();
   await page
-    .getByRole("combobox", { name: "Smak 1", exact: true })
-    .selectOption({ label: "Smak testowy" });
+    .getByRole("combobox", { name: "Produkt 1", exact: true })
+    .selectOption({ label: "Produkt testowy A" });
   await page.getByLabel("Ilość 1").fill("100");
   await page
     .getByRole("button", { name: "Zatwierdź do realizacji", exact: true })

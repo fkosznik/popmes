@@ -4,13 +4,13 @@ Wersja dokumentu: 0.1
 Data: 7 października 2026  
 Status: propozycja do przeglądu przed implementacją  
 Projekt: Production Operations Platform – Manufacturing Execution System  
-Zastosowanie: obsługa zamówień, produkcji i pakowania w POPME.
+Zastosowanie: obsługa zamówień, produkcji i pakowania w przedsiębiorstwie.
 
 Dokument opisuje docelowe zachowanie pierwszej wersji. Zapisanie go w repozytorium nie oznacza, że wymienione funkcje zostały już zaimplementowane. Szczegółowe rozwiązania poniżej są propozycjami projektowymi wynikającymi z uzgodnionego obiegu.
 
 ## 1. Cel i granice pierwszej wersji
 
-Sprzedawca wybiera produkty z katalogu i przyjmuje zamówienie. Po zatwierdzeniu praca automatycznie pojawia się na ekranie produkcji. Pracownik zgłasza gotowy popcorn, który staje się dostępny dla pakowania. Pakowanie raportuje sztuki, a system automatycznie rozpoznaje zakończenie zamówienia.
+Sprzedawca wybiera produkty z katalogu i przyjmuje zamówienie. Po zatwierdzeniu praca automatycznie pojawia się na ekranie produkcji. Pracownik zgłasza gotowy wyrób, który staje się dostępny dla pakowania. Pakowanie raportuje sztuki, a system automatycznie rozpoznaje zakończenie zamówienia.
 
 Pierwsza wersja obejmuje:
 
@@ -19,18 +19,18 @@ Pierwsza wersja obejmuje:
 - zamówienia z wieloma pozycjami, terminem, uwagami i etykietami;
 - automatyczne utworzenie zleceń produkcji i pakowania;
 - raportowanie częściowego wykonania;
-- podstawowe identyfikatory partii gotowego popcornu;
+- podstawowe identyfikatory partii gotowego wyrobu;
 - przypisanie wykorzystanej masy do pakowania;
 - blokady, korekty, historię działań i panel postępu;
 - uruchamianie przez Docker Compose oraz kopie bazy i załączników.
 
-Receptury/BOM, magazyn surowców, automatyczne grupowanie wielu zamówień, zestawy produktów, integracja ze sklepem, urządzeniami i optymalizacja harmonogramu są kolejnymi etapami. Pierwsza wersja zawiera jednak ewidencję dostępnej masy gotowego popcornu, konieczną do poprawnej obsługi pakowania.
+Receptury/BOM, magazyn surowców, automatyczne grupowanie wielu zamówień, zestawy produktów, integracja ze sklepem, urządzeniami i optymalizacja harmonogramu są kolejnymi etapami. Pierwsza wersja zawiera jednak ewidencję dostępnej masy gotowego wyrobu, konieczną do poprawnej obsługi pakowania.
 
 ## 2. Podstawowe pojęcia i jednostki
 
 | Pojęcie | Znaczenie |
 |---|---|
-| Produkt produkcyjny | Popcorn określonego smaku i specyfikacji; rozliczany masowo |
+| Produkt produkcyjny | Wyrób o określonej specyfikacji; rozliczany w jednostce miary |
 | Wariant sprzedażowy | Produkt produkcyjny + gramatura + opakowanie + sposób etykietowania |
 | Zamówienie | Wymagania klienta: pozycje, ilości, termin i personalizacja |
 | Zlecenie produkcji | Zadanie przygotowania określonej masy produktu |
@@ -90,7 +90,7 @@ Archiwizacja produktu lub klienta wyłącza wybór w nowych zamówieniach, ale z
 | Katalog i klienci | Listy i formularze | Dodaj, edytuj, archiwizuj |
 | Administracja | Użytkownicy i konfiguracja | Nadaj role, dezaktywuj konto |
 
-Ekrany produkcji i pakowania są dostosowane do tabletów: duże przyciski, krótkie formularze, wyraźne ilości. Domyślne sortowanie: pilne, następnie najbliższy termin, następnie numer zamówienia. Filtry obejmują smak, termin, status i numer.
+Ekrany produkcji i pakowania są dostosowane do tabletów: duże przyciski, krótkie formularze, wyraźne ilości. Domyślne sortowanie: pilne, następnie najbliższy termin, następnie numer zamówienia. Filtry obejmują produkt, termin, status i numer.
 
 ## 6. Formularz zamówienia
 
@@ -118,7 +118,7 @@ Przy zatwierdzeniu system atomowo:
 5. Tworzy osobne zlecenie pakowania dla każdej pozycji.
 6. Zapisuje autora i moment zatwierdzenia.
 
-Jeśli ten sam smak występuje w dwóch gramaturach, produkcja w obrębie zamówienia otrzymuje sumę mas. Zamówienia różnych klientów mają w pierwszej wersji odrębne zlecenia. Ponowienie żądania zatwierdzenia nie tworzy duplikatów.
+Jeśli ten sam produkt występuje w dwóch gramaturach, produkcja w obrębie zamówienia otrzymuje sumę mas. Zamówienia różnych klientów mają w pierwszej wersji odrębne zlecenia. Ponowienie żądania zatwierdzenia nie tworzy duplikatów.
 
 ## 7. Statusy i postęp
 
@@ -147,7 +147,7 @@ Zablokowane zadania są widoczne, lecz nie pozwalają rozpocząć pracy ani zapi
 
 ## 8. Ekran i raport produkcji
 
-Karta zadania pokazuje numer, smak, masę docelową, zgłoszoną i pozostałą, termin, priorytet, instrukcję oraz powiązane pozycje zamówienia.
+Karta zadania pokazuje numer, produkt, ilość docelową, zgłoszoną i pozostałą, termin, priorytet, instrukcję oraz powiązane pozycje zamówienia.
 
 Po „Zgłoś wykonanie” pracownik podaje:
 
@@ -158,13 +158,13 @@ Po „Zgłoś wykonanie” pracownik podaje:
 
 System proponuje nowy numer partii, np. PART-20261007-001. Każdy raport dotyczy dodatkowej ilości, a formularz wyraźnie pokazuje dotychczasową sumę.
 
-Zapis dodaje masę do dostępności i aktualizuje kolejkę pakowania. Zgłoszenie produkcji oznacza, że popcorn jest gotowy do przekazania, np. po wymaganym suszeniu i studzeniu.
+Zapis dodaje masę do dostępności i aktualizuje kolejkę pakowania. Zgłoszenie produkcji oznacza, że wyrób jest gotowy do przekazania, np. po wymaganym suszeniu i studzeniu.
 
 Pracownik może zgłosić więcej niż cel — system wyróżnia nadwyżkę. Nadwyżka pozostaje rozliczona przy partii i nie zwiększa automatycznie liczby zamówionych opakowań.
 
 ## 9. Ekran i raport pakowania
 
-Karta pokazuje klienta, numer i pozycję zamówienia, smak, gramaturę, opakowanie, wymaganą liczbę sztuk, postęp, dostępne partie, etykietę i instrukcję.
+Karta pokazuje klienta, numer i pozycję zamówienia, produkt, wielkość, opakowanie, wymaganą liczbę sztuk, postęp, dostępne partie, etykietę i instrukcję.
 
 Warunki rozpoczęcia: brak blokady, dostępna masa na co najmniej jedną sztukę i zatwierdzona wymagana etykieta. Dostępność samych opakowań sprawdza pracownik; w pierwszej wersji ich stanów magazynowych nie ewidencjonujemy. Brak opakowań zgłasza jako problem.
 
@@ -186,7 +186,7 @@ Podstawowy bilans partii:
 
 Dostępne = dobra masa przyjęta − zużycie pakowania − pozostałe rozchody + korekty.
 
-W pierwszej wersji masa jest przypisana do źródłowego zamówienia. Pozycje tego samego smaku korzystają ze wspólnej puli tego zamówienia. Widoczne dostępności nie są niezależnymi rezerwacjami dla każdej pozycji; zapis raportu zawsze ponownie sprawdza wspólny bilans.
+W pierwszej wersji masa jest przypisana do źródłowego zamówienia. Pozycje tego samego produktu korzystają ze wspólnej puli tego zamówienia. Widoczne dostępności nie są niezależnymi rezerwacjami dla każdej pozycji; zapis raportu zawsze ponownie sprawdza wspólny bilans.
 
 Dla rozpoczętego zamówienia system oblicza:
 
@@ -201,7 +201,7 @@ Nadwyżka po ukończeniu lub anulowaniu zamówienia trafia do listy „Do decyzj
 
 Obsługiwane początkowo formaty: PDF, PNG i JPG, maksymalnie 20 MB na plik. Serwer sprawdza rzeczywisty typ pliku. Dostęp do plików wymaga uprawnień do zamówienia.
 
-Dla personalizowanej pozycji status etykiety to Brak / Do zatwierdzenia / Zatwierdzona. Sprzedaż lub kierownik zapisuje zatwierdzenie z autorem i czasem. Brak etykiety nie blokuje produkcji popcornu, ale blokuje pakowanie danej pozycji.
+Dla personalizowanej pozycji status etykiety to Brak / Do zatwierdzenia / Zatwierdzona. Sprzedaż lub kierownik zapisuje zatwierdzenie z autorem i czasem. Brak etykiety nie blokuje produkcji wyrobu, ale blokuje pakowanie danej pozycji.
 
 Każde przesłanie tworzy wersję. Zastąpienie zatwierdzonej etykiety cofa gotowość pozostałego pakowania do ponownego zatwierdzenia. Wcześniejsze raporty zachowują odwołanie do użytej wersji. System wskazuje już zapakowaną liczbę sztuk do oceny kierownika.
 
@@ -212,10 +212,10 @@ Przy etykiecie standardowej używana jest zatwierdzona wersja przypisana do wari
 - Szkic: sprzedaż może swobodnie edytować i usuwać.
 - Zatwierdzone bez rozpoczętej pracy: sprzedaż może zmienić dane przez ponowne zatwierdzenie; system pokazuje różnice i aktualizuje zadania w jednej transakcji.
 - Po rozpoczęciu pracy: ilości, terminy i instrukcje zmienia kierownik, z przyczyną i podglądem wpływu na pozostałą pracę.
-- Nie wolno zmniejszyć zamówionej liczby poniżej liczby dobrych zapakowanych sztuk bez wcześniejszej korekty. Zmiana gramatury lub smaku po rozpoczęciu wymaga nowej pozycji i rozliczenia starej.
+- Nie wolno zmniejszyć zamówionej liczby poniżej liczby dobrych zapakowanych sztuk bez wcześniejszej korekty. Zmiana wielkości lub produktu po rozpoczęciu wymaga nowej pozycji i rozliczenia starej.
 - Anulowanie wymaga przyczyny, zatrzymuje niewykonaną pracę i zachowuje wszystkie raporty oraz produkt. Nie udaje, że wyprodukowany towar przestał istnieć.
 - Błędny raport koryguje kierownik przez zapis powiązanej korekty. Oryginał pozostaje w historii. Nie wolno skorygować wyprodukowanej masy poniżej już zużytej bez rozliczenia zależnych raportów.
-- Ponowne pakowanie wymaga rozliczenia wycofanych dobrych sztuk i losu produktu; cofnięcie sztuk nie przywraca automatycznie masy popcornu.
+- Ponowne pakowanie wymaga rozliczenia wycofanych dobrych sztuk i losu produktu; cofnięcie sztuk nie przywraca automatycznie ilości wyrobu.
 - Korekta zmniejszająca postęp może ponownie otworzyć zamówienie zrealizowane. Zamówienia wydanego nie otwieramy automatycznie; kierownik wykonuje jawne cofnięcie wydania z przyczyną.
 
 ## 13. Historia, czas i niezawodność
@@ -236,7 +236,7 @@ Transakcje i kontrola współbieżności chronią przed dwukrotnym zużyciem par
 |---|---|
 | Użytkownik, rola | Konta, wiele ról, aktywność |
 | Klient | Dane identyfikacyjne i kontaktowe |
-| Produkt produkcyjny | Smak/specyfikacja i instrukcja |
+| Produkt produkcyjny | Specyfikacja i instrukcja |
 | Wariant sprzedażowy | Produkt, gramatura, opakowanie, etykietowanie |
 | Zamówienie | Numer, klient, termin, priorytet, status, blokada, wersja zmian |
 | Pozycja zamówienia | Wariant, utrwalone parametry, ilość, instrukcje |
@@ -267,17 +267,17 @@ Przed pilotażem: automatyczna codzienna kopia bazy i załączników, kopia poza
 
 Zamówienie przykładowe, bez nazw z oferty:
 
-- 200 × smak A 30 g z etykietą klienta = 6 kg;
-- 50 × smak B 100 g = 5 kg.
+- 200 × produkt A 30 g z etykietą klienta = 6 kg;
+- 50 × produkt B 100 g = 5 kg.
 
 Po zatwierdzeniu powstają dwa zlecenia produkcji i dwa pakowania.
 
-1. Produkcja zgłasza 4 kg smaku A.
+1. Produkcja zgłasza 4 kg produktu A.
 2. Po zatwierdzeniu etykiety pakowanie zgłasza 100 szt. po 30 g i 3 kg zużycia.
-3. Pozostaje 1 kg smaku A oraz 100 szt. do zapakowania. Zadanie produkcji nadal wymaga 2 kg.
+3. Pozostaje 1 kg produktu A oraz 100 szt. do zapakowania. Zadanie produkcji nadal wymaga 2 kg.
 4. Produkcja zgłasza kolejne 2 kg; dostępne stają się 3 kg.
 5. Pakowanie wykonuje pozostałe 100 szt., zużywając 3 kg z dostępnych partii.
-6. Smak B przechodzi analogiczny proces: 5 kg i 50 szt.
+6. Produkt B przechodzi analogiczny proces: 5 kg i 50 szt.
 7. Zamówienie staje się zrealizowane dopiero po zakończeniu obu pozycji.
 8. Sprzedaż oznacza wydanie. Historia zachowuje wykonawców, ilości i powiązania partii.
 
@@ -288,7 +288,7 @@ W przykładzie zużycie odpowiada nominalnej masie i nie ma strat. Jeżeli zuży
 | ID | Scenariusz | Oczekiwany wynik |
 |---|---|---|
 | A01 | Zatwierdzenie wielopozycyjnego zamówienia | Powstają właściwe zlecenia i sumy mas |
-| A02 | Ten sam smak w kilku gramaturach | Wspólna produkcja w zamówieniu, osobne pakowania |
+| A02 | Ten sam produkt w kilku wielkościach | Wspólna produkcja w zamówieniu, osobne pakowania |
 | A03 | Podwójne kliknięcie zatwierdzenia lub ponowienie raportu | Brak podwójnych zleceń i ilości |
 | A04 | Częściowa produkcja | Dostępna część może zostać zapakowana, brak pozostaje widoczny |
 | A05 | Niekompletne zamówienie | Nie otrzymuje statusu zrealizowane |
@@ -314,7 +314,7 @@ To scenariusze do wykorzystania podczas implementacji i pilotażu, nie informacj
 4. Raportowanie produkcji, partie i bilans produktu.
 5. Pakowanie, etykiety, częściowe wykonanie i status zamówienia.
 6. Korekty, blokady, historia, kopie i testy scenariuszy odbioru.
-7. Pilotaż na rzeczywistych zamówieniach POPME i poprawki użyteczności.
+7. Pilotaż na rzeczywistych zamówieniach pilotażowych i poprawki użyteczności.
 8. Rozszerzenia: planowanie wsadów i łączenie zamówień, BOM/magazyn, integracja sprzętowa i raporty.
 
 Dla pracy „Projektowanie systemu zarządzania produkcją w fabryce zgodnie z koncepcją Przemysłu 4.0” dokumentujemy cyfrowy przepływ danych, identyfikowalność produktu, współpracę stanowisk i architekturę integracji. Zakres dyplomowy warto rozszerzyć o rzeczywisty odczyt z wagi lub czujnika oraz ocenę na zebranych danych. Zakres akceptuje promotor.

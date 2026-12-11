@@ -1,3 +1,10 @@
+"""Shoper e-commerce adapter.
+
+Core MES rules stay in services and models. This module talks to one shop
+provider and maps its identifiers onto Order.source / Variant.shoper_* fields.
+Other storefronts should get their own adapter modules later.
+"""
+
 import json
 import re
 from datetime import datetime, timedelta

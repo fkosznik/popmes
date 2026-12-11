@@ -17,7 +17,7 @@ docker compose up -d --build
 
 Otwórz **http://localhost:8080**. Login: **admin**. Losowe hasło wyświetli skrypt konfiguracji; jest również zapisane w lokalnym `.env`. Przy kolejnych uruchomieniach istniejące hasło nie jest resetowane. `.env` nie trafia do repozytorium.
 
-Pierwszy start pustej bazy wykonuje migracje i tworzy konto administratora. Katalog smaków, surowce, receptury i stany wpisujesz w aplikacji. Program nie dokłada przykładowej oferty. Zwykły restart kontenera nie uruchamia migracji ponownie. Na istniejącej bazie migracje robi `bash scripts/migrate.sh` albo `bash scripts/update.sh`.
+Pierwszy start pustej bazy wykonuje migracje i tworzy konto administratora. Katalog produktów, surowce, receptury i stany wpisujesz w aplikacji. Program nie dokłada przykładowej oferty. Zwykły restart kontenera nie uruchamia migracji ponownie. Na istniejącej bazie migracje robi `bash scripts/migrate.sh` albo `bash scripts/update.sh`.
 
 ## Pierwsze zamówienie
 
@@ -33,7 +33,7 @@ Każde zgłoszenie oznacza **nową, dodatkową ilość**. Wprowadzanie 50 szt. d
 ## Funkcje wersji 0.1
 
 - Konta, wiele ról, kontrola uprawnień po stronie serwera, sesje i CSRF.
-- Katalog smaków i wariantów, klienci, archiwizacja, zamówienia wielopozycyjne i szkice.
+- Katalog produktów i wariantów, klienci, archiwizacja, zamówienia wielopozycyjne i szkice.
 - Automatyczne zlecenia: produkcja liczona w opakowaniach, pakowanie jako przesyłka do kuriera.
 - Kolejki produkcji i pakowania, pilne terminy, filtry, częściowe wykonanie.
 - Start/pauza czasu pracy, problemy i blokady, wznowienie i anulowanie.

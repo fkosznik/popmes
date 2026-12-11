@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ("core", "0020_product_sets"),
+        ("core", "0021_universal_mes_defaults"),
     ]
 
     operations = [
