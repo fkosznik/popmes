@@ -6,6 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import TaskBoard from "./Board";
 import {
   Activity,
   ArrowDownToLine,
@@ -18,6 +19,7 @@ import {
   CircleAlert,
   Clock3,
   ClipboardList,
+  Kanban,
   Factory,
   FileText,
   LayoutDashboard,
@@ -730,7 +732,10 @@ export default function App() {
     if (!user || startApplied.current) return;
     startApplied.current = true;
     const next = user.start_page;
-    if (!next || next === "dashboard") return;
+    if (!next || next === "dashboard" || next === "board") {
+      if (next === "board") setPage("board");
+      return;
+    }
     const has = (...roles: string[]) => user.roles.some((r) => roles.includes(r));
     const allowed =
       next === "orders" || next === "customers"
@@ -1095,6 +1100,7 @@ export default function App() {
     );
   const nav = [
     { id: "dashboard", title: t(lang, "overview"), icon: LayoutDashboard, show: true },
+    { id: "board", title: t(lang, "board"), icon: Kanban, show: true },
     {
       id: "orders",
       title: t(lang, "orders"),
@@ -1560,6 +1566,8 @@ export default function App() {
               <p>
                 {page === "dashboard"
                   ? t(lang, "blurbDashboard")
+                  : page === "board"
+                    ? t(lang, "blurbBoard")
                   : page === "account"
                     ? t(lang, "settingsLead")
                     : page === "production"
@@ -1906,6 +1914,7 @@ export default function App() {
                   </form>
                 </div>
               )}
+              {page === "board" && <TaskBoard />}
               {page === "dashboard" && (
                 <>
                   <div className="metrics">

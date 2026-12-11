@@ -1958,6 +1958,33 @@ class FlowTests(TestCase):
         self.assertEqual(other.internal_notes, "SHOPER:3170")
 
 
+    def test_board_assigns_a_person_and_moves_the_card(self):
+        created = self.post(
+            "board/create/",
+            {
+                "title": "Sprawdzić etykiety",
+                "detail": "Rano",
+                "assignee_id": self.admin.pk,
+            },
+        )
+        card_id = created.json()["id"]
+        self.assertEqual(created.json()["column"], "todo")
+        self.assertEqual(created.json()["assignee_id"], self.admin.pk)
+        self.post("board/create/", {"title": "Druga karta"})
+        self.post(f"board/{card_id}/move/", {"column": "doing", "index": 0})
+        listed = self.client.get("/api/board/")
+        self.assertEqual(listed.status_code, 200)
+        doing = [
+            card for card in listed.json()["cards"] if card["column"] == "doing"
+        ]
+        self.assertEqual([card["id"] for card in doing], [card_id])
+        self.post(f"board/{card_id}/move/", {"column": "done", "index": 0})
+        self.post(f"board/{card_id}/delete/", {})
+        left = self.client.get("/api/board/").json()["cards"]
+        self.assertEqual([card["title"] for card in left], ["Druga karta"])
+        self.post("board/create/", {"title": "  "}, expected=400)
+
+
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL row locks required")
 class ConcurrencyTests(TransactionTestCase):
     reset_sequences = True

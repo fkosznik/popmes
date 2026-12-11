@@ -57,6 +57,9 @@ export const roleCopy: Record<Lang, Record<string, string>> = {
 const ui = {
   pl: {
     overview: "Przegląd",
+    board: "Tablica",
+    blurbBoard:
+      "Zadania dla zespołu. Przypisz osobę i przesuń kartę, gdy praca ruszy albo się skończy.",
     orders: "Zamówienia",
     logo: "Logo",
     production: "Produkcja",
@@ -118,6 +121,9 @@ const ui = {
   },
   en: {
     overview: "Overview",
+    board: "Board",
+    blurbBoard:
+      "Tasks for the team. Assign a person and move the card when work starts or finishes.",
     orders: "Orders",
     logo: "Logo",
     production: "Production",

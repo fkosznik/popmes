@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tablica zadań ma trzy kolumny: do zrobienia, w trakcie i zrobione. Kartę można przypisać osobie i przeciągnąć między kolumnami.
 - Interfejs, komunikaty, testy i dokumentacja używają neutralnej terminologii MES (produkt, wyrób, personalizacja) zamiast słownictwa branżowego. Nazwa aplikacji pozostaje POPMES.
 - Magazyn wyrobów gotowych używa grupy `finished_goods`. Nowe kody mają prefiks `FG-`; istniejące kody magazynowe nie są zmieniane. Migracja `0021` przenosi legacy `popcorn` → `finished_goods`.
 - Wariant ma `unit_of_measure` (domyślnie `g`). Pole `weight_g` zostaje na razie dla kompatybilności. Domyślne opakowanie jest puste.

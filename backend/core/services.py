@@ -16,8 +16,10 @@ from django.db.models import (
     When,
 )
 from django.utils import timezone
+from django.contrib.auth import get_user_model
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from .models import (
+    Assignment,
     Item,
     ItemLot,
     Label,
@@ -2248,3 +2250,159 @@ def select_orders(user, params):
         "offset": offset,
         "count": count,
     }
+
+
+BOARD_COLUMNS = ("todo", "doing", "done")
+
+
+def require_staff(user):
+    if not roles(user):
+        raise PermissionDenied("Brak uprawnień do tej czynności.")
+
+
+def assignment_people():
+    User = get_user_model()
+    people = (
+        User.objects.filter(is_active=True)
+        .filter(Q(is_superuser=True) | Q(groups__isnull=False))
+        .distinct()
+        .order_by("first_name", "username")
+    )
+    return [
+        {"id": person.pk, "name": person.first_name or person.username}
+        for person in people
+    ]
+
+
+def assignment_card(card, user):
+    return {
+        "id": card.pk,
+        "title": card.title,
+        "detail": card.detail,
+        "column": card.column,
+        "position": card.position,
+        "assignee_id": card.assignee_id,
+        "assignee_name": (
+            card.assignee.first_name or card.assignee.username
+            if card.assignee_id
+            else ""
+        ),
+        "can_delete": (
+            card.created_by_id == user.pk
+            or user.is_superuser
+            or "manager" in roles(user)
+        ),
+    }
+
+
+def assignment_board(user):
+    require_staff(user)
+    query, _space = workspace_filter(user)
+    cards = (
+        Assignment.objects.filter(query)
+        .select_related("assignee")
+        .order_by("column", "position", "id")
+    )
+    return {
+        "cards": [assignment_card(card, user) for card in cards],
+        "people": assignment_people(),
+    }
+
+
+def _assignee(value):
+    if value in (None, "", 0, "0"):
+        return None
+    person = get_user_model().objects.filter(pk=value, is_active=True).first()
+    if person is None or not roles(person):
+        raise ValidationError("Wybierz aktywną osobę z zespołu.")
+    return person
+
+
+def _column(value):
+    column = str(value or "todo")
+    if column not in BOARD_COLUMNS:
+        raise ValidationError("Wybierz kolumnę: do zrobienia, w trakcie albo zrobione.")
+    return column
+
+
+def create_assignment(user, data):
+    require_staff(user)
+    title = str(data.get("title", "")).strip()[:160]
+    if not title:
+        raise ValidationError("Wpisz treść zadania.")
+    column = _column(data.get("column") or "todo")
+    space = current_workspace(user)
+    position = Assignment.objects.filter(workspace=space, column=column).count()
+    card = Assignment.objects.create(
+        workspace=space,
+        title=title,
+        detail=str(data.get("detail", ""))[:4000],
+        assignee=_assignee(data.get("assignee_id")),
+        column=column,
+        position=position,
+        created_by=user,
+    )
+    return assignment_card(card, user)
+
+
+def save_assignment(user, pk, data):
+    require_staff(user)
+    query, _space = workspace_filter(user)
+    card = Assignment.objects.filter(query, pk=pk).first()
+    if card is None:
+        raise ValidationError("Nie ma takiego zadania.")
+    title = str(data.get("title", card.title)).strip()[:160]
+    if not title:
+        raise ValidationError("Wpisz treść zadania.")
+    card.title = title
+    card.detail = str(data.get("detail", card.detail))[:4000]
+    if "assignee_id" in data:
+        card.assignee = _assignee(data.get("assignee_id"))
+    card.save(update_fields=["title", "detail", "assignee"])
+    return assignment_card(card, user)
+
+
+def move_assignment(user, pk, data):
+    require_staff(user)
+    query, _space = workspace_filter(user)
+    card = (
+        Assignment.objects.select_for_update()
+        .filter(query, pk=pk)
+        .first()
+    )
+    if card is None:
+        raise ValidationError("Nie ma takiego zadania.")
+    column = _column(data.get("column"))
+    try:
+        index = int(data.get("index", 10**9))
+    except (TypeError, ValueError):
+        raise ValidationError("Podaj miejsce karty w kolumnie.")
+    others = list(
+        Assignment.objects.select_for_update()
+        .filter(workspace=card.workspace, column=column)
+        .exclude(pk=card.pk)
+        .order_by("position", "id")
+    )
+    index = max(0, min(index, len(others)))
+    card.column = column
+    others.insert(index, card)
+    for place, row in enumerate(others):
+        row.position = place
+        fields = ["position", "column"] if row.pk == card.pk else ["position"]
+        row.save(update_fields=fields)
+    return assignment_card(
+        Assignment.objects.select_related("assignee").get(pk=card.pk),
+        user,
+    )
+
+
+def delete_assignment(user, pk):
+    require_staff(user)
+    query, _space = workspace_filter(user)
+    card = Assignment.objects.filter(query, pk=pk).first()
+    if card is None:
+        raise ValidationError("Nie ma takiego zadania.")
+    if card.created_by_id != user.pk and "manager" not in roles(user) and not user.is_superuser:
+        raise PermissionDenied("To zadanie może usunąć jego autor albo kierownik.")
+    card.delete()
+

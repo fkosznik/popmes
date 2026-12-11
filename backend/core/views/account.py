@@ -44,6 +44,7 @@ ORDER_FILTERS = {
 }
 ACCOUNT_PAGES = {
     "dashboard",
+    "board",
     "orders",
     "production",
     "shipping",
