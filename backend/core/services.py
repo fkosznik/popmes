@@ -66,7 +66,7 @@ def primary_workspace():
     space = Workspace.objects.order_by("id").first()
     if space is not None:
         return space
-    return Workspace.objects.create(name="POPME", primary=True, active=True)
+    return Workspace.objects.create(name="Główna", primary=True, active=True)
 
 
 def current_workspace(user):
@@ -379,7 +379,7 @@ def explode_set(item):
             raise ValidationError(f"Produkt {component.name} jest nieaktywny.")
         if component.set_lines.exists():
             raise ValidationError(
-                f"{component.name} jest zestawem. W składzie może być tylko gotowy popcorn."
+                f"{component.name} jest zestawem. W składzie może być tylko wyrób gotowy."
             )
         part = Item(
             order=item.order,
@@ -995,11 +995,22 @@ def finished_category():
     return category
 
 
+# Warehouse group for finished catalog packs. Legacy installs used "popcorn".
+FINISHED_GOODS_GROUP = "finished_goods"
+LEGACY_FINISHED_GOODS_GROUPS = frozenset({"finished_goods", "popcorn"})
+
+
+def quantity_label(variant):
+    amount = grams_label(variant.weight_g)
+    unit = (getattr(variant, "unit_of_measure", None) or "g").strip() or "g"
+    return f"{amount} {unit}"
+
+
 def plain_stock_defaults(variant, category):
     return {
-        "code": f"POP-{variant.sku}"[:40],
-        "name": f"{variant.name} · {grams_label(variant.weight_g)} g",
-        "group": "popcorn",
+        "code": f"FG-{variant.sku}"[:40],
+        "name": f"{variant.name} · {quantity_label(variant)}",
+        "group": FINISHED_GOODS_GROUP,
         "unit": "szt",
         "position": int(variant.weight_g),
         "category": category,
@@ -1027,11 +1038,26 @@ def sync_catalog_stock(variant=None):
         else Variant.objects.select_related("product")
     )
     for row in variants:
-        StockItem.objects.update_or_create(
-            variant=row,
-            artwork_sha256="",
-            artwork_unknown=False,
-            defaults=plain_stock_defaults(row, category),
+        defaults = plain_stock_defaults(row, category)
+        stock = StockItem.objects.filter(
+            variant=row, artwork_sha256="", artwork_unknown=False
+        ).first()
+        if stock is None:
+            StockItem.objects.create(
+                variant=row,
+                artwork_sha256="",
+                artwork_unknown=False,
+                **defaults,
+            )
+            continue
+        # Keep existing warehouse codes stable for integrations and history.
+        stock.name = defaults["name"]
+        stock.group = FINISHED_GOODS_GROUP
+        stock.unit = defaults["unit"]
+        stock.position = defaults["position"]
+        stock.category = category
+        stock.save(
+            update_fields=["name", "group", "unit", "position", "category"]
         )
 
 
@@ -1109,10 +1135,10 @@ def artwork_stock_locked(variant, label):
         defaults={
             "code": artwork_code(variant, label.version, label.content_sha256),
             "name": (
-                f"{variant.name} · {grams_label(variant.weight_g)} g"
+                f"{variant.name} · {quantity_label(variant)}"
                 f" · etykieta v{label.version}"
             )[:180],
-            "group": "popcorn",
+            "group": FINISHED_GOODS_GROUP,
             "unit": "szt",
             "position": int(variant.weight_g),
             "category": category,
@@ -1650,7 +1676,7 @@ def assign_supplier(stock_id, supplier_id):
     stock = StockItem.objects.select_for_update().get(pk=stock_id)
     if stock.variant_id:
         raise ValidationError(
-            "Dostawcę ustawiasz przy surowcu, nie przy gotowym popcornie."
+            "Dostawcę ustawiasz przy surowcu, nie przy wyrobie gotowym."
         )
     stock.supplier = supplier_or_none(supplier_id)
     stock.save(update_fields=["supplier"])
@@ -1773,9 +1799,9 @@ def save_set(variant_id, lines):
     if variant is None:
         raise ValidationError("Wybierz zestaw z katalogu.")
     if not isinstance(lines, list) or len(lines) > 40:
-        raise ValidationError("Zestaw może mieć do 40 popcornow.")
+        raise ValidationError("Zestaw może mieć do 40 składników.")
     if SetLine.objects.filter(component=variant).exists():
-        raise ValidationError("Ten popcorn jest już składnikiem innego zestawu.")
+        raise ValidationError("Ten wyrób jest już składnikiem innego zestawu.")
     cleaned = []
     seen = set()
     for line in lines:
@@ -1785,18 +1811,18 @@ def save_set(variant_id, lines):
             pk=line.get("variant_id")
         ).first()
         if component is None:
-            raise ValidationError("Wybierz popcorn z katalogu.")
+            raise ValidationError("Wybierz wyrób z katalogu.")
         if component.pk == variant.pk:
             raise ValidationError("Zestaw nie może zawierać samego siebie.")
         if component.set_lines.exists():
             raise ValidationError(
-                f"{component.name} jest zestawem. Wybierz gotowy popcorn."
+                f"{component.name} jest zestawem. Wybierz wyrób gotowy."
             )
         if not component.active or not component.product.active:
             raise ValidationError(f"Produkt {component.name} jest nieaktywny.")
         quantity = integer(line.get("quantity"), "Liczba opakowań")
         if component.pk in seen:
-            raise ValidationError("Ten popcorn jest wpisany dwa razy.")
+            raise ValidationError("Ten wyrób jest wpisany dwa razy.")
         seen.add(component.pk)
         cleaned.append((component, quantity))
     SetLine.objects.filter(variant=variant).delete()

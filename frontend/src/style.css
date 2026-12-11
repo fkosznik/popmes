@@ -1017,6 +1017,7 @@ td.order-products {
 .task-title .badge {
   margin-top: 8px;
 }
+.product-icon,
 .flavor-icon {
   display: grid;
   place-items: center;

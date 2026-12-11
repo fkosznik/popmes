@@ -21,8 +21,11 @@ class Variant(models.Model):
     product = models.ForeignKey(Product, on_delete=models.PROTECT)
     sku = models.CharField(max_length=60, unique=True)
     name = models.CharField(max_length=160)
+    # Legacy packed quantity for the variant. Kept for API and DB compatibility
+    # while unit_of_measure describes what the number means (g, pcs, ml, …).
     weight_g = mass()
-    packaging = models.CharField(max_length=160, default="Doypack kraft")
+    unit_of_measure = models.CharField(max_length=16, default="g")
+    packaging = models.CharField(max_length=160, blank=True, default="")
     custom_label = models.BooleanField(default=False)
     instruction = models.TextField(blank=True)
     active = models.BooleanField(default=True)
@@ -105,7 +108,7 @@ class Order(models.Model):
 
 
 class SetLine(models.Model):
-    """One finished popcorn inside a shop set. Quantity is packs per one set."""
+    """One finished component inside a product set. Quantity is packs per one set."""
 
     variant = models.ForeignKey(
         Variant, related_name="set_lines", on_delete=models.CASCADE
@@ -512,9 +515,11 @@ class LoginBucket(models.Model):
 
 
 class Organization(models.Model):
-    name = models.CharField(max_length=80, default="POPME")
+    name = models.CharField(max_length=80, default="Organizacja")
     default_language = models.CharField(max_length=5, default="pl")
     theme = models.CharField(max_length=20, default="plum")
+    # Built-in profile: order → make → pack/ship. Other profiles stay future work.
+    process_profile = models.CharField(max_length=40, default="order_make_pack_ship")
 
 
 class Workspace(models.Model):

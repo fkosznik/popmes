@@ -20,6 +20,7 @@ export type Organization = {
   name: string;
   default_language: "pl" | "en";
   theme: "plum" | "teal" | "forest" | "amber";
+  process_profile?: string;
 };
 export type Workspace = {
   id: number;
@@ -41,6 +42,7 @@ export type Variant = {
   sku: string;
   name: string;
   weight_g: string;
+  unit_of_measure?: string;
   packaging: string;
   custom_label: boolean;
   shoper_product_id: string | null;

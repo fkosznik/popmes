@@ -16,6 +16,7 @@ def organization_data(org):
         "name": org.name,
         "default_language": org.default_language,
         "theme": org.theme,
+        "process_profile": getattr(org, "process_profile", "order_make_pack_ship"),
     }
 
 

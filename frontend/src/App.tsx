@@ -39,7 +39,6 @@ import {
   RefreshCw,
   Pencil,
   Trash2,
-  Popcorn,
   Menu,
   Ban,
   History,
@@ -1011,7 +1010,7 @@ export default function App() {
   if (boot)
     return (
       <div className="loading">
-        <Popcorn />
+        <Package />
         <p>Uruchamiamy POPMES…</p>
       </div>
     );
@@ -1021,7 +1020,7 @@ export default function App() {
         <div className="login-story">
           <div className="brand">
             <span className="brand-symbol">
-              <Popcorn />
+              <Package />
             </span>
             POP<span>MES</span>
           </div>
@@ -1056,7 +1055,7 @@ export default function App() {
               </span>
             </div>
           </div>
-          <small>POPME · Production Operations Platform</small>
+          <small>POPMES · Production Operations Platform</small>
         </div>
         <div className="login-form">
           <span className="mini-label">TWÓJ PANEL PRACY</span>
@@ -1105,7 +1104,7 @@ export default function App() {
     {
       id: "logo",
       title: t(lang, "logo"),
-      icon: Popcorn,
+      icon: Package,
       show: can("sales", "manager"),
     },
     {
@@ -1391,7 +1390,7 @@ export default function App() {
   const spaces = (state?.workspaces || []).filter((item) => item.active);
   const currentSpace =
     spaces.find((item) => item.id === state?.workspace_id) || spaces[0];
-  const orgName = state?.organization?.name || "POPME";
+  const orgName = state?.organization?.name || "Organizacja";
   const chooseSpace = (id: number) => {
     void api("workspaces/current/", { id }, requestKey())
       .then(() => {
@@ -1406,7 +1405,7 @@ export default function App() {
       <aside className={"sidebar " + (mobile ? "mobile-open" : "")}>
         <div className="brand">
           <span className="brand-symbol">
-            <Popcorn />
+            <Package />
           </span>
           POP<span>MES</span>
         </div>
@@ -1611,7 +1610,7 @@ export default function App() {
                       ? "Dodaj klienta"
                       : catalogTab === "variants"
                         ? "Dodaj wariant"
-                        : "Dodaj smak"}
+                        : "Dodaj produkt"}
                 </button>
               )}
           </div>
@@ -2009,13 +2008,13 @@ export default function App() {
                                 }
                               >
                                 <span
-                                  className="flavor-icon"
+                                  className="product-icon"
                                   style={{
                                     background: t.color + "22",
                                     color: t.color,
                                   }}
                                 >
-                                  <Popcorn />
+                                  <Package />
                                 </span>
                                 <div>
                                   <strong>
@@ -2064,7 +2063,7 @@ export default function App() {
                         <span>02</span>
                         <div>
                           <strong>Wyprodukuj opakowania</strong>
-                          <small>Gotowe paczki popcornu, nie kilogramy</small>
+                          <small>Gotowe opakowania wyrobu, nie jednostki luzem</small>
                         </div>
                         <Factory size={19} />
                       </div>
@@ -2225,7 +2224,7 @@ export default function App() {
                 <section className="panel">
                   <p className="shop-note">
                     Zamówienie ze Shopera bez logo ma numer sklepu z końcówką -S,
-                    na przykład 317-S, i wchodzi od razu do realizacji. Popcorn z
+                    na przykład 317-S, i wchodzi od razu do realizacji. Produkt z
                     logo ma końcówkę -L, na przykład 317-L. Zapytanie przychodzi
                     mailem ze sklepu i czeka tutaj. Akceptacja jest w POPMES.
                     Ręcznie dodane zamówienie z logo ma numer POPMES z końcówką -L.
@@ -2301,13 +2300,13 @@ export default function App() {
                       <i className="online-dot" /> {shippingCards.length}{" "}
                       zamówień w widoku
                     </span>
-                    <span>Całe zamówienie, bez dzielenia na smaki</span>
+                    <span>Całe zamówienie, bez dzielenia na produkty</span>
                   </div>
                   <section className="panel toolbar-panel">
                     <Toolbar
                       query={query}
                       setQuery={setQuery}
-                      placeholder="Szukaj numeru, klienta, smaku lub adresu…"
+                      placeholder="Szukaj numeru, klienta, produktu lub adresu…"
                     >
                       <select
                         aria-label="Filtr wysyłek"
@@ -2347,7 +2346,7 @@ export default function App() {
                         </div>
                         <div className="task-title">
                           <span
-                            className="flavor-icon"
+                            className="product-icon"
                             style={{ background: "#f4efe8", color: "#8a5a2b" }}
                           >
                             <Truck size={22} />
@@ -2453,7 +2452,7 @@ export default function App() {
                     <Toolbar
                       query={query}
                       setQuery={setQuery}
-                      placeholder="Szukaj smaku lub numeru zamówienia…"
+                      placeholder="Szukaj produktu lub numeru zamówienia…"
                     >
                       <select
                         aria-label="Filtr zadań"
@@ -2502,7 +2501,7 @@ export default function App() {
                         </div>
                         <div className="task-title">
                           <span
-                            className="flavor-icon"
+                            className="product-icon"
                             style={{
                               background:
                                 (item?.custom_label ? "#14627a" : card.head.color) +
@@ -2510,7 +2509,7 @@ export default function App() {
                               color: item?.custom_label ? "#14627a" : card.head.color,
                             }}
                           >
-                            <Popcorn size={26} />
+                            <Package size={26} />
                           </span>
                           <div>
                             <h2>{title}</h2>
@@ -2666,7 +2665,7 @@ export default function App() {
                       className={catalogTab === "products" ? "active" : ""}
                       onClick={() => setCatalogTab("products")}
                     >
-                      Smaki / produkty <b>{state.products.length}</b>
+                      Produkty <b>{state.products.length}</b>
                     </button>
                     <button
                       className={catalogTab === "sets" ? "active" : ""}
@@ -2724,13 +2723,13 @@ export default function App() {
                               }
                             >
                               <span
-                                className="flavor-icon"
+                                className="product-icon"
                                 style={{
                                   background: p.color + "22",
                                   color: p.color,
                                 }}
                               >
-                                <Popcorn size={28} />
+                                <Package size={28} />
                               </span>
                               <h3>{p.name}</h3>
                               <p>{p.code}</p>
@@ -3867,7 +3866,7 @@ export default function App() {
                     ? "SZCZEGÓŁY PRODUKTU"
                     : "SZCZEGÓŁY POZYCJI"
                   : focusedProduct
-                    ? "SZCZEGÓŁY SMAKU"
+                    ? "SZCZEGÓŁY PRODUKTU"
                     : "SZCZEGÓŁY PRODUKTU"}
               </div>
               <button
@@ -3920,7 +3919,7 @@ export default function App() {
                         </strong>
                       </div>
                       <div>
-                        <small>Smak</small>
+                        <small>Produkt</small>
                         <strong>
                           {stockHistory?.variant?.product_name ||
                             (state?.products || []).find(
@@ -4060,7 +4059,7 @@ export default function App() {
                         })
                       }
                     >
-                      Smak
+                      Produkt
                     </button>
                   )}
                 </div>
@@ -4303,7 +4302,7 @@ export default function App() {
                       </div>
                     ))
                 ) : (
-                  <p className="muted">Brak wariantów tego smaku.</p>
+                  <p className="muted">Brak wariantów tego produktu.</p>
                 )}
               </>
             )}
@@ -4356,7 +4355,7 @@ export default function App() {
                     </strong>
                   </div>
                   <div>
-                    <small>Smak</small>
+                    <small>Produkt</small>
                     <strong>
                       {(state?.products || []).find(
                         (product) => product.id === focusedVariant.product,
@@ -4436,7 +4435,7 @@ export default function App() {
                       })
                     }
                   >
-                    Smak
+                    Produkt
                   </button>
                   {(state?.stock || []).find(
                     (item) => item.variant_id === focusedVariant.id,
@@ -4531,7 +4530,7 @@ export default function App() {
                     )
                   ) {
                     setError(
-                      "Nie ma takiego popcornu. Zmień smak, gramaturę albo logo.",
+                      "Nie ma takiego wariantu. Zmień produkt, ilość albo personalizację.",
                     );
                     return;
                   }
@@ -4848,8 +4847,8 @@ export default function App() {
                   </div>
                   {!lines.length && (
                     <p className="form-help">
-                      Najpierw wybierz gramaturę. Potem pojawią się smak, ilość
-                      i opcja popcornu z logo.
+                      Najpierw wybierz wielkość. Potem pojawią się produkt, ilość
+                      i opcja personalizacji.
                     </p>
                   )}
                   {lines.map((l, index) => {
@@ -4872,7 +4871,7 @@ export default function App() {
                     return (
                       <div className="order-line" key={index}>
                         <select
-                          aria-label={`Smak ${index + 1}`}
+                          aria-label={`Produkt ${index + 1}`}
                           value={l.product_id}
                           onChange={(e) =>
                             setLines(
@@ -4889,8 +4888,8 @@ export default function App() {
                         >
                           <option value="0">
                             {flavors.length
-                              ? "Wybierz smak"
-                              : "Brak smaku w tej gramaturze"}
+                              ? "Wybierz produkt"
+                              : "Brak produktu w tej wielkości"}
                           </option>
                           {flavors.map((product) => (
                             <option key={product.id} value={product.id}>
@@ -4977,7 +4976,7 @@ export default function App() {
                               );
                             }}
                           />
-                          Popcorn z logo
+                          Produkt personalizowany
                         </label>
                         {l.logo && (
                           <label className="field wide">
@@ -5028,7 +5027,7 @@ export default function App() {
                     </Field>
                   </div>
                   <p className="form-help">
-                    Zamówienie najpierw zabiera wolny popcorn z magazynu. Produkcja
+                    Zamówienie najpierw zabiera wolny wyrób z magazynu. Produkcja
                     robi tylko brakującą liczbę opakowań. Wysyłka oznacza, że
                     paczki już wyjechały. Grafika z logo musi być zatwierdzona,
                     zanim powstaną opakowania.
@@ -5038,7 +5037,7 @@ export default function App() {
               {modal.kind === "report" && (
                 <>
                   <div className="form-callout">
-                    <Popcorn size={24} />
+                    <Package size={24} />
                     <div>
                       <strong>{modal.task!.product_name}</strong>
                       <span>
@@ -5456,7 +5455,7 @@ export default function App() {
                     </select>
                   </Field>
                   <p className="form-help">
-                    Popcorn, który sprzedajesz, dodajesz w katalogu produktów.
+                    Wyrób, który sprzedajesz, dodajesz w katalogu produktów.
                     Tu dodajesz surowce, opakowania i inne pozycje.
                   </p>
                 </>
@@ -5521,7 +5520,7 @@ export default function App() {
                     </select>
                   </Field>
                   <p className="form-help">
-                    Kod {modal.stockItem.code} zostaje bez zmian. Gotowy popcorn
+                    Kod {modal.stockItem.code} zostaje bez zmian. Wyrób gotowy
                     edytujesz w katalogu.
                     {Number(modal.stockItem.quantity) !== 0 ||
                     Number(modal.stockItem.reserved) !== 0
@@ -5843,7 +5842,7 @@ function modalTitle(m: ModalState) {
           : m.catalog === "customers"
             ? "Nowy klient"
             : m.catalog === "products"
-              ? "Nowy smak"
+              ? "Nowy produkt"
               : "Nowy wariant",
         user: m.entity ? "Edytuj użytkownika" : "Dodaj osobę do zespołu",
         amend: "Zmień zamówienie",
@@ -5880,7 +5879,7 @@ function CatalogForm({
         </Field>
         {kind === "products" && (
           <>
-            <Field label="Kod smaku">
+            <Field label="Kod produktu">
               <input name="code" required defaultValue={p?.code} />
             </Field>
             <Field label="Kolor oznaczenia">
@@ -5900,9 +5899,9 @@ function CatalogForm({
             <Field label="SKU">
               <input name="sku" required defaultValue={v?.sku} />
             </Field>
-            <Field label="Smak / produkt produkcyjny">
+            <Field label="Produkt bazowy">
               <select name="product" required defaultValue={v?.product || ""}>
-                <option value="">Wybierz smak</option>
+                <option value="">Wybierz produkt</option>
                 {state.products
                   .filter((x) => x.active || x.id === v?.product)
                   .map((x) => (
@@ -5926,7 +5925,7 @@ function CatalogForm({
               <input
                 name="packaging"
                 required
-                defaultValue={v?.packaging || "Doypack kraft"}
+                defaultValue={v?.packaging || ""}
               />
             </Field>
             <Field label="Instrukcja pakowania / standardowej etykiety" wide>
@@ -5953,7 +5952,7 @@ function CatalogForm({
             <p className="form-help wide">
               Numer stanu łączy wariant z pozycją w sklepie. Jak SKU jest takie
               samo jak kod produktu w Shoperze, numer stanu może zostać pusty.
-              Przy popcornie z logo zaznacz personalizowaną etykietę, wtedy
+              Przy produkcie personalizowanym zaznacz personalizowaną etykietę, wtedy
               zamówienie dostaje końcówkę -L i czeka na akceptację.
             </p>
             <label className="check-field wide">
@@ -6130,7 +6129,7 @@ function SetCatalog({
     lines: { variant_id: number; quantity: number }[],
   ) => void;
 }) {
-  const popcorns = variants.filter(
+  const finishedVariants = variants.filter(
     (row) => row.active && !(row.set_lines || []).length,
   );
   const listed = variants.filter(
@@ -6143,7 +6142,7 @@ function SetCatalog({
     <div className="set-editor">
       <p className="form-help">
         Zestaw zostaje jedną pozycją zamówienia i wysyłki. Na produkcję idą
-        popcorny ze składu, razy liczba zestawów.
+        wyroby ze składu, razy liczba zestawów.
       </p>
       <label>
         Zestaw z katalogu
@@ -6176,7 +6175,7 @@ function SetCatalog({
         <>
           {draft.lines.map((line, index) => (
             <div className="form-grid" key={`${line.variant_id}-${index}`}>
-              <Field label="Popcorn">
+              <Field label="Wyrób">
                 <select
                   value={line.variant_id || ""}
                   onChange={(event) => {
@@ -6188,8 +6187,8 @@ function SetCatalog({
                     setDraft({ ...draft, lines: next });
                   }}
                 >
-                  <option value="">Wybierz popcorn</option>
-                  {popcorns
+                  <option value="">Wybierz wyrób</option>
+                  {finishedVariants
                     .filter((row) => row.id !== chosen.id)
                     .map((row) => (
                       <option key={row.id} value={row.id}>
@@ -6225,7 +6224,7 @@ function SetCatalog({
               })
             }
           >
-            Dodaj popcorn
+            Dodaj wyrób
           </button>
           <button
             type="button"
