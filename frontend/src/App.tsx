@@ -493,6 +493,25 @@ type Focus =
   | { kind: "stock"; id: number }
   | { kind: "product"; id: number }
   | { kind: "variant"; id: number };
+type AppHistory = {
+  popmes: 1;
+  page: string;
+  selected: number | null;
+  focus: Focus | null;
+  modal: ModalState | null;
+  mobile: boolean;
+};
+function samePlace(a: AppHistory, b: AppHistory) {
+  const sameFocus =
+    a.focus?.kind === b.focus?.kind && a.focus?.id === b.focus?.id;
+  return (
+    a.page === b.page &&
+    a.selected === b.selected &&
+    a.mobile === b.mobile &&
+    sameFocus &&
+    JSON.stringify(a.modal) === JSON.stringify(b.modal)
+  );
+}
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null),
@@ -564,6 +583,8 @@ export default function App() {
     primary: boolean;
   }>({ name: "", active: true, primary: false });
   const startApplied = useRef(false);
+  const resumeFromHistory = useRef(false);
+  const applyingHistory = useRef(false);
   const orderFilterReady = useRef(false);
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [recipeLines, setRecipeLines] = useState<
@@ -729,6 +750,7 @@ export default function App() {
   useEffect(() => {
     if (!user || startApplied.current) return;
     startApplied.current = true;
+    if (resumeFromHistory.current) return;
     const next = user.start_page;
     if (!next || next === "dashboard") return;
     const has = (...roles: string[]) => user.roles.some((r) => roles.includes(r));
@@ -995,6 +1017,60 @@ export default function App() {
       setBusy(false);
     }
   }
+  function place(): AppHistory {
+    return {
+      popmes: 1,
+      page,
+      selected,
+      focus,
+      modal,
+      mobile,
+    };
+  }
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const saved = event.state as AppHistory | null;
+      if (!saved || saved.popmes !== 1) return;
+      applyingHistory.current = true;
+      setPage(saved.page);
+      setSelected(saved.selected);
+      setFocus(saved.focus);
+      setModal(saved.modal);
+      setMobile(saved.mobile);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    if (!user) return;
+    const saved = history.state as AppHistory | null;
+    if (saved?.popmes === 1) {
+      resumeFromHistory.current = true;
+      applyingHistory.current = true;
+      setPage(saved.page);
+      setSelected(saved.selected);
+      setFocus(saved.focus);
+      setModal(saved.modal);
+      setMobile(saved.mobile);
+      return;
+    }
+    history.replaceState(place(), "");
+  }, [user?.id]);
+  useEffect(() => {
+    if (!user) return;
+    if (applyingHistory.current) {
+      applyingHistory.current = false;
+      return;
+    }
+    const saved = history.state as AppHistory | null;
+    const next = place();
+    if (!saved || saved.popmes !== 1) {
+      history.replaceState(next, "");
+      return;
+    }
+    if (samePlace(saved, next)) return;
+    history.pushState(next, "");
+  }, [user, page, selected, focus, modal, mobile]);
   async function logoutClick() {
     try {
       await api("auth/logout/", {});
