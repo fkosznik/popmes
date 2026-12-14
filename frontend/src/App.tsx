@@ -6,6 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import TaskBoard from "./Board";
 import {
   Activity,
   ArrowDownToLine,
@@ -18,6 +19,7 @@ import {
   CircleAlert,
   Clock3,
   ClipboardList,
+  Kanban,
   Factory,
   FileText,
   LayoutDashboard,
@@ -752,7 +754,10 @@ export default function App() {
     startApplied.current = true;
     if (resumeFromHistory.current) return;
     const next = user.start_page;
-    if (!next || next === "dashboard") return;
+    if (!next || next === "dashboard" || next === "board") {
+      if (next === "board") setPage("board");
+      return;
+    }
     const has = (...roles: string[]) => user.roles.some((r) => roles.includes(r));
     const allowed =
       next === "orders" || next === "customers"
@@ -1171,6 +1176,7 @@ export default function App() {
     );
   const nav = [
     { id: "dashboard", title: t(lang, "overview"), icon: LayoutDashboard, show: true },
+    { id: "board", title: t(lang, "board"), icon: Kanban, show: true },
     {
       id: "orders",
       title: t(lang, "orders"),
@@ -1261,17 +1267,9 @@ export default function App() {
         0,
       ))
     : production.reduce((sum, task) => sum + produceLeft(task.item), 0);
-  const packingRemaining = can("sales", "manager")
-    ? (state?.summary?.packing_remaining ??
-      active.reduce(
-        (sum, order) => sum + Math.max(0, order.units - order.packed),
-        0,
-      ))
-    : packing.reduce(
-        (sum, task) =>
-          sum + (task.item ? task.item.quantity - task.item.packed : 0),
-        0,
-      );
+  const ordersToShip =
+    state?.summary?.shipping_orders ??
+    new Set(packing.map((task) => task.order_id)).size;
   const overdueCount = can("sales", "manager")
     ? (state?.summary?.overdue ?? orders.filter(late).length)
     : new Set(
@@ -1532,8 +1530,8 @@ export default function App() {
                 {n.id === "production" && productionRemaining > 0 && (
                   <b title="Do wyprodukowania">{fmt.format(productionRemaining)}</b>
                 )}
-                {n.id === "shipping" && packingRemaining > 0 && (
-                  <b title="Do wysłania">{fmt.format(packingRemaining)}</b>
+                {n.id === "shipping" && ordersToShip > 0 && (
+                  <b title="Zamówienia do wysyłki">{fmt.format(ordersToShip)}</b>
                 )}
               </button>
             ))}
@@ -1636,6 +1634,8 @@ export default function App() {
               <p>
                 {page === "dashboard"
                   ? t(lang, "blurbDashboard")
+                  : page === "board"
+                    ? t(lang, "blurbBoard")
                   : page === "account"
                     ? t(lang, "settingsLead")
                     : page === "production"
@@ -1982,6 +1982,7 @@ export default function App() {
                   </form>
                 </div>
               )}
+              {page === "board" && <TaskBoard />}
               {page === "dashboard" && (
                 <>
                   <div className="metrics">
@@ -2013,10 +2014,10 @@ export default function App() {
                       label="Do wysyłki"
                       value={
                         can("sales", "manager", "packing")
-                          ? fmt.format(packingRemaining)
+                          ? fmt.format(ordersToShip)
                           : "—"
                       }
-                      sub="opakowań jeszcze niewysłanych"
+                      sub="zamówień"
                       icon={<Package />}
                     />
                     <Metric
