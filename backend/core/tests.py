@@ -1079,6 +1079,11 @@ class FlowTests(TestCase):
         self.assertEqual(len(body["orders"]), 1)
         self.assertGreaterEqual(body["summary"]["orders"], 3)
         self.assertGreaterEqual(body["summary"]["active"], 3)
+        self.assertGreaterEqual(body["summary"]["shipping_orders"], 3)
+        self.assertGreater(
+            body["summary"]["packing_remaining"],
+            body["summary"]["shipping_orders"],
+        )
         self.assertGreaterEqual(body["orders_page"]["count"], 3)
         hidden = self.client.get("/api/state/?orders_scope=none")
         self.assertEqual(hidden.json()["orders"], [])
