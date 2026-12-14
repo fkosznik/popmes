@@ -1191,17 +1191,9 @@ export default function App() {
         0,
       ))
     : production.reduce((sum, task) => sum + produceLeft(task.item), 0);
-  const packingRemaining = can("sales", "manager")
-    ? (state?.summary?.packing_remaining ??
-      active.reduce(
-        (sum, order) => sum + Math.max(0, order.units - order.packed),
-        0,
-      ))
-    : packing.reduce(
-        (sum, task) =>
-          sum + (task.item ? task.item.quantity - task.item.packed : 0),
-        0,
-      );
+  const ordersToShip =
+    state?.summary?.shipping_orders ??
+    new Set(packing.map((task) => task.order_id)).size;
   const overdueCount = can("sales", "manager")
     ? (state?.summary?.overdue ?? orders.filter(late).length)
     : new Set(
@@ -1462,8 +1454,8 @@ export default function App() {
                 {n.id === "production" && productionRemaining > 0 && (
                   <b title="Do wyprodukowania">{fmt.format(productionRemaining)}</b>
                 )}
-                {n.id === "shipping" && packingRemaining > 0 && (
-                  <b title="Do wysłania">{fmt.format(packingRemaining)}</b>
+                {n.id === "shipping" && ordersToShip > 0 && (
+                  <b title="Zamówienia do wysyłki">{fmt.format(ordersToShip)}</b>
                 )}
               </button>
             ))}
@@ -1946,10 +1938,10 @@ export default function App() {
                       label="Do wysyłki"
                       value={
                         can("sales", "manager", "packing")
-                          ? fmt.format(packingRemaining)
+                          ? fmt.format(ordersToShip)
                           : "—"
                       }
-                      sub="opakowań jeszcze niewysłanych"
+                      sub="zamówień"
                       icon={<Package />}
                     />
                     <Metric

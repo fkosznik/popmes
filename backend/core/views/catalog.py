@@ -59,6 +59,7 @@ def state(request):
                     "overdue": 0,
                     "production_remaining": 0,
                     "packing_remaining": 0,
+                    "shipping_orders": 0,
                 },
                 "orders_page": {"limit": 0, "offset": 0, "count": 0},
                 "tasks": [],

@@ -2146,6 +2146,10 @@ def order_summary_from_query(qs):
         "overdue": qs.filter(active_q, due_at__lt=timezone.now()).values("pk").distinct().count(),
         "production_remaining": int(totals["production"] or 0),
         "packing_remaining": int(totals["packing"] or 0),
+        "shipping_orders": qs.filter(active_q, unfinished=True)
+        .values("pk")
+        .distinct()
+        .count(),
         "logo_pending": qs.filter(
             confirmed_at__isnull=True, items__custom_label=True
         )
