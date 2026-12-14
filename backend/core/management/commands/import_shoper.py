@@ -12,8 +12,8 @@ from core.shoper import import_newer_orders
 
 class Command(BaseCommand):
     help = (
-        "Pobiera zamówienia Shopera nowsze niż ostatnie zapisane i zatwierdza je. "
-        "Pusta baza nie ściąga historii."
+        "Pobiera zamówienia Shopera nowsze niż ostatnie zapisane, zatwierdza je "
+        "i uzgadnia statusy już zapisanych zamówień. Pusta baza nie ściąga historii."
     )
 
     def add_arguments(self, parser):
@@ -63,6 +63,7 @@ class Command(BaseCommand):
                     "watermark": result["watermark"],
                     "imported": [row["number"] for row in result["imported"]],
                     "errors": result["errors"],
+                    "statuses": result["statuses"],
                 },
                 ensure_ascii=False,
             )
