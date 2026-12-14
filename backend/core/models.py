@@ -74,6 +74,10 @@ class Order(models.Model):
     version = models.PositiveIntegerField(default=1)
     source = models.CharField(max_length=20, blank=True, default="")
     external_id = models.CharField(max_length=40, blank=True, default="")
+    # Last shop status id we have seen, and the POPMES status aligned with it.
+    # A status learned from the shop is not written back while these still match.
+    external_status = models.CharField(max_length=40, blank=True, default="")
+    synced_status = models.CharField(max_length=40, blank=True, default="")
     workspace = models.ForeignKey(
         "Workspace",
         null=True,

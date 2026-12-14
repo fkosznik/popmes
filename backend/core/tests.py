@@ -1962,6 +1962,341 @@ class FlowTests(TestCase):
         other.refresh_from_db()
         self.assertEqual(other.internal_notes, "SHOPER:3170")
 
+    def shop_statuses(self):
+        names = [
+            ("1", "1", "złożone"),
+            ("2", "2", "przyjęte do realizacji"),
+            ("3", "2", "oczekiwanie na dostawę"),
+            ("4", "2", "w trakcie kompletowania"),
+            ("5", "2", "oczekiwanie na płatność"),
+            ("6", "2", "gotowe do wysłania"),
+            ("7", "3", "przesyłka wysłana"),
+            ("8", "4", "anulowane"),
+            ("9", "4", "odrzucone"),
+            ("10", "4", "zwrócone"),
+            ("11", "4", "reklamowane"),
+        ]
+        return [
+            {
+                "status_id": status_id,
+                "active": "1",
+                "type": kind,
+                "translations": {"pl_PL": {"name": name}},
+            }
+            for status_id, kind, name in names
+        ]
+
+    def shop_catalog(self):
+        from core.shoper import StatusCatalog
+
+        return StatusCatalog(self.shop_statuses())
+
+    def test_default_shop_statuses_are_mapped_or_left(self):
+        from core.shoper import DEFAULT_SHOP_STATUSES, INBOUND, OUTBOUND, UNMAPPED_SHOP_STATUSES
+
+        self.assertEqual(set(DEFAULT_SHOP_STATUSES), set(INBOUND) | set(UNMAPPED_SHOP_STATUSES))
+        self.assertFalse(set(INBOUND) & set(UNMAPPED_SHOP_STATUSES))
+        self.assertNotIn("issued", OUTBOUND)
+        self.assertEqual(
+            set(OUTBOUND),
+            {"draft", "producing", "awaiting_shipment", "completed", "cancelled"},
+        )
+
+    def test_shop_status_reads_use_the_status_resources(self):
+        from core.shoper import fetch_shop_statuses, fetch_status_catalog
+
+        def fake_get(_base, _token, path):
+            if path.startswith("/webapi/rest/statuses"):
+                return {"pages": 1, "list": self.shop_statuses()}
+            if "/orders/318" in path:
+                return {"order_id": "318", "status_id": 4}
+            if "filters=" in path:
+                return {"pages": 1, "list": [{"order_id": "317", "status_id": "8"}]}
+            return {"error": "missing"}
+
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper._get", side_effect=fake_get
+        ):
+            catalog = fetch_status_catalog()
+            found = fetch_shop_statuses(["317", "318"])
+        self.assertEqual(catalog.id_for("anulowane"), "8")
+        self.assertEqual(catalog.popmes_for("5"), None)
+        self.assertEqual(found, {"317": "8", "318": "4"})
+
+    def test_shop_cancel_updates_popmes_and_is_not_written_back(self):
+        from core.shoper import apply_remote_status, push_order_status
+
+        order = self.order(quantity=2)
+        order.source = "shoper"
+        order.external_id = "317"
+        order.external_status = "4"
+        order.synced_status = "producing"
+        order.save(update_fields=["source", "external_id", "external_status", "synced_status"])
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper._put"
+        ) as sent, self.captureOnCommitCallbacks(execute=True):
+            outcome = apply_remote_status(self.admin, order, "8", self.shop_catalog())
+        order.refresh_from_db()
+        self.assertEqual(outcome, "updated")
+        self.assertIsNotNone(order.cancelled_at)
+        self.assertEqual(s.status(order), "cancelled")
+        self.assertEqual(order.external_status, "8")
+        self.assertEqual(order.synced_status, "cancelled")
+        self.assertFalse(sent.called)
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"):
+            self.assertEqual(push_order_status(order.pk), "same")
+
+    def test_shop_status_behind_popmes_is_not_written_back(self):
+        from core.shoper import apply_remote_status, push_order_status
+
+        order = self.order(quantity=2)
+        order.source = "shoper"
+        order.external_id = "317"
+        order.external_status = "4"
+        order.synced_status = "producing"
+        order.save(update_fields=["source", "external_id", "external_status", "synced_status"])
+        with patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            apply_remote_status(self.admin, order, "1", self.shop_catalog())
+        order.refresh_from_db()
+        self.assertEqual(s.status(order), "producing")
+        self.assertIsNone(order.cancelled_at)
+        self.assertEqual(order.external_status, "1")
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"):
+            self.assertEqual(push_order_status(order.pk), "same")
+        self.assertFalse(sent.called)
+
+    def test_popmes_shipment_updates_the_shop_once(self):
+        from core.shoper import apply_remote_status, push_order_status
+
+        order = self.order(quantity=2)
+        production, _shipping = self.tasks(order)
+        self.post(f"tasks/{production.pk}/report/", {"units": 2})
+        order.source = "shoper"
+        order.external_id = "317"
+        order.external_status = "4"
+        order.synced_status = "awaiting_shipment"
+        order.save(update_fields=["source", "external_id", "external_status", "synced_status"])
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            self.post(f"orders/{order.pk}/ship/")
+        order.refresh_from_db()
+        self.assertEqual(s.status(order), "completed")
+        self.assertEqual(sent.call_count, 1)
+        self.assertEqual(sent.call_args.args[3], {"status_id": 7})
+        self.assertNotIn("token", sent.call_args.args[2])
+        self.assertEqual(order.external_status, "7")
+        self.assertEqual(order.synced_status, "completed")
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"):
+            self.assertEqual(push_order_status(order.pk), "same")
+        with patch("core.shoper._put") as again, self.captureOnCommitCallbacks(execute=True):
+            apply_remote_status(self.admin, order, "7", self.shop_catalog())
+        self.assertFalse(again.called)
+        order.refresh_from_db()
+        self.assertEqual(s.status(order), "completed")
+
+    def test_unmapped_shop_status_is_left_on_both_sides(self):
+        from core.shoper import apply_remote_status, push_order_status
+
+        order = self.order(quantity=2)
+        production, _shipping = self.tasks(order)
+        self.post(f"tasks/{production.pk}/report/", {"units": 2})
+        order.source = "shoper"
+        order.external_id = "317"
+        order.external_status = "4"
+        order.synced_status = "awaiting_shipment"
+        order.save(update_fields=["source", "external_id", "external_status", "synced_status"])
+        with patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            outcome = apply_remote_status(self.admin, order, "5", self.shop_catalog())
+        self.assertEqual(outcome, "unmapped")
+        order.refresh_from_db()
+        self.assertEqual(s.status(order), "awaiting_shipment")
+        self.assertEqual(order.external_status, "5")
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            self.post(f"orders/{order.pk}/ship/")
+        self.assertFalse(sent.called)
+        order.refresh_from_db()
+        self.assertEqual(s.status(order), "completed")
+        self.assertEqual(order.external_status, "5")
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"):
+            self.assertEqual(push_order_status(order.pk), "same")
+
+    def test_issued_status_is_not_sent_to_the_shop(self):
+        from core.shoper import push_order_status
+
+        order = self.order(quantity=2)
+        production, _shipping = self.tasks(order)
+        self.post(f"tasks/{production.pk}/report/", {"units": 2})
+        self.post(f"orders/{order.pk}/ship/")
+        order.source = "shoper"
+        order.external_id = "317"
+        order.external_status = "7"
+        order.synced_status = "completed"
+        order.save(update_fields=["source", "external_id", "external_status", "synced_status"])
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            self.post(f"orders/{order.pk}/issue/")
+        self.assertFalse(sent.called)
+        order.refresh_from_db()
+        self.assertEqual(s.status(order), "issued")
+        self.assertEqual(order.synced_status, "issued")
+        self.assertEqual(order.external_status, "7")
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"):
+            self.assertEqual(push_order_status(order.pk), "same")
+
+    def test_shop_acceptance_confirms_a_draft_without_writing_back(self):
+        from core.shoper import apply_remote_status, push_order_status
+
+        order = self.order(quantity=2, confirm=False)
+        order.source = "shoper"
+        order.external_id = "318"
+        order.external_status = "1"
+        order.synced_status = "draft"
+        order.save(update_fields=["source", "external_id", "external_status", "synced_status"])
+        with patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            apply_remote_status(self.admin, order, "2", self.shop_catalog())
+        order.refresh_from_db()
+        self.assertIsNotNone(order.confirmed_at)
+        self.assertEqual(s.status(order), "producing")
+        self.assertEqual(order.external_status, "2")
+        self.assertEqual(order.synced_status, "producing")
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"):
+            self.assertEqual(push_order_status(order.pk), "same")
+        self.assertFalse(sent.called)
+
+    def test_new_shop_import_sends_the_popmes_status(self):
+        from core.shoper import push_order_status
+
+        self.variant.shoper_stock_id = "9001"
+        self.variant.save()
+        remote = self.shop_order()
+        remote["status_id"] = "1"
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.fetch_shop_order", return_value=remote
+        ), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            self.post("orders/import/shoper/", {"number": "317"})
+        order = Order.objects.get(external_id="317")
+        self.assertEqual(s.status(order), "producing")
+        self.assertEqual(sent.call_count, 1)
+        self.assertEqual(sent.call_args.args[3], {"status_id": 4})
+        self.assertEqual(order.external_status, "4")
+        self.assertEqual(order.synced_status, "producing")
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"):
+            self.assertEqual(push_order_status(order.pk), "same")
+
+    def test_import_of_a_cancelled_shop_order_cancels_and_does_not_write_back(self):
+        self.variant.shoper_stock_id = "9001"
+        self.variant.save()
+        remote = self.shop_order()
+        remote["status_id"] = "8"
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.fetch_shop_order", return_value=remote
+        ), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            self.post("orders/import/shoper/", {"number": "317"})
+        order = Order.objects.get(external_id="317")
+        self.assertIsNotNone(order.cancelled_at)
+        self.assertEqual(s.status(order), "cancelled")
+        self.assertEqual(order.external_status, "8")
+        self.assertEqual(order.synced_status, "cancelled")
+        self.assertFalse(sent.called)
+
+    def test_logo_import_does_not_rewrite_the_new_shop_status(self):
+        self.variant.custom_label = True
+        self.variant.shoper_stock_id = "9001"
+        self.variant.save()
+        remote = self.shop_order("4")
+        remote["status_id"] = "1"
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.fetch_shop_order", return_value=remote
+        ), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            self.post("orders/import/shoper/", {"number": "317"})
+        order = Order.objects.get(external_id="317")
+        self.assertIsNone(order.confirmed_at)
+        self.assertEqual(order.external_status, "1")
+        self.assertEqual(order.synced_status, "draft")
+        self.assertFalse(sent.called)
+
+    def test_known_order_status_is_synced_without_a_newer_id(self):
+        from core.shoper import import_newer_orders
+
+        order = self.order(quantity=2)
+        order.source = "shoper"
+        order.external_id = "317"
+        order.external_status = "1"
+        order.synced_status = "producing"
+        order.save(update_fields=["source", "external_id", "external_status", "synced_status"])
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.list_shop_order_ids", return_value=[]
+        ), patch(
+            "core.shoper.fetch_shop_statuses", return_value={"317": "8"}
+        ), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            result = import_newer_orders(self.admin)
+        order.refresh_from_db()
+        self.assertEqual(result["imported"], [])
+        self.assertEqual(result["statuses"]["updated"], ["317"])
+        self.assertEqual(s.status(order), "cancelled")
+        self.assertFalse(sent.called)
+
+    def test_shop_shipment_waits_until_the_order_can_ship(self):
+        from core.shoper import apply_remote_status, push_order_status, sync_order_statuses
+
+        order = self.order(quantity=2)
+        order.source = "shoper"
+        order.external_id = "317"
+        order.external_status = "4"
+        order.synced_status = "producing"
+        order.save(update_fields=["source", "external_id", "external_status", "synced_status"])
+        with patch("core.shoper._put") as sent:
+            apply_remote_status(self.admin, order, "7", self.shop_catalog())
+        order.refresh_from_db()
+        self.assertEqual(s.status(order), "producing")
+        self.assertEqual(order.external_status, "7")
+        self.assertFalse(sent.called)
+        production, _shipping = self.tasks(order)
+        self.post(f"tasks/{production.pk}/report/", {"units": 2})
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent:
+            self.assertEqual(push_order_status(order.pk), "left")
+        self.assertFalse(sent.called)
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.fetch_shop_statuses", return_value={"317": "7"}
+        ), patch(
+            "core.shoper.fetch_status_catalog", return_value=self.shop_catalog()
+        ), patch("core.shoper._put") as sent, self.captureOnCommitCallbacks(execute=True):
+            sync_order_statuses(self.admin)
+        order.refresh_from_db()
+        self.assertEqual(s.status(order), "completed")
+        self.assertEqual(order.items.get().packed, 2)
+        self.assertEqual(order.external_status, "7")
+        self.assertFalse(sent.called)
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"):
+            self.assertEqual(push_order_status(order.pk), "same")
+
+    def test_shop_status_error_hides_credentials(self):
+        from urllib.error import URLError
+        from core.shoper import _put
+
+        with override_settings(SHOPER_BASE_URL="https://sklep.example", SHOPER_TOKEN="token"), patch(
+            "core.shoper.urlopen", side_effect=URLError("down")
+        ):
+            with self.assertRaises(ValidationError) as caught:
+                _put("https://sklep.example", "token", "/webapi/rest/orders/317", {"status_id": 8})
+        detail = caught.exception.detail
+        text = detail[0] if isinstance(detail, list) else detail
+        self.assertEqual(str(text), "Nie udało się zapisać statusu w sklepie.")
+
 
     def test_board_assigns_a_person_and_moves_the_card(self):
         created = self.post(

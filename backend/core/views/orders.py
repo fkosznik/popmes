@@ -208,13 +208,7 @@ def order_action(request, pk, action):
         s.event(order, request.user, "Wznowiono zamówienie")
     elif action == "cancel":
         s.ensure_open(order)
-        why = s.reason(request.data)
-        order.cancelled_at = timezone.now()
-        order.save(update_fields=["cancelled_at"])
-        s.stop_sessions(order=order)
-        s.event(order, request.user, "Anulowano zamówienie", reason=why)
-        s.release_unshipped(order, request.user, "Anulowanie: " + why)
-        s.release_surplus(order, request.user)
+        s.cancel_order(order, request.user, s.reason(request.data))
     elif action == "issue":
         if s.status(order) != "completed" or order.hold_reason:
             raise ValidationError("Najpierw zakończ wszystkie pozycje i usuń blokadę.")

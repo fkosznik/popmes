@@ -2,6 +2,7 @@
 
 import hashlib
 from decimal import Decimal, InvalidOperation
+from django.db import transaction
 from django.db.models import (
     Case,
     Exists,
@@ -185,6 +186,31 @@ def event(order, user, action, **detail):
     if order:
         order.version += 1
         order.save(update_fields=["version"])
+        if order.source == "shoper" and order.external_id:
+            order_id = order.pk
+
+            def push_shop_status(order_id=order_id):
+                from .shoper import push_order_status
+
+                push_order_status(order_id)
+
+            transaction.on_commit(push_shop_status)
+
+
+def cancel_order(order, user, why):
+    """Cancel the order and release pieces that have not been shipped.
+
+    An issued order can be cancelled from the shop. The screen still refuses
+    that case before it calls this function.
+    """
+    if order.cancelled_at:
+        return
+    order.cancelled_at = timezone.now()
+    order.save(update_fields=["cancelled_at"])
+    stop_sessions(order=order)
+    event(order, user, "Anulowano zamówienie", reason=why)
+    release_unshipped(order, user, "Anulowanie: " + why)
+    release_surplus(order, user)
 
 
 def packages_done(order, item):
