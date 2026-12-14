@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Licznik „Do wysyłki” na pulpicie i przy pozycji menu pokazuje liczbę zamówień, nie sumę sztuk.
+- Django jest podniesiony do 5.2.20, bo audyt zależności zgłaszał podatności w 5.2.18.
 - Tablica zadań ma trzy kolumny: do zrobienia, w trakcie i zrobione. Kartę można przypisać osobie i przeciągnąć między kolumnami.
 - Interfejs, komunikaty, testy i dokumentacja używają neutralnej terminologii MES (produkt, wyrób, personalizacja) zamiast słownictwa branżowego. Nazwa aplikacji pozostaje POPMES.
 - Magazyn wyrobów gotowych używa grupy `finished_goods`. Nowe kody mają prefiks `FG-`; istniejące kody magazynowe nie są zmieniane. Migracja `0021` przenosi legacy `popcorn` → `finished_goods`.
