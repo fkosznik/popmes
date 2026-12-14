@@ -12,6 +12,11 @@ import "@fontsource/manrope/latin-ext-700.css";
 import "@fontsource/manrope/latin-800.css";
 import "@fontsource/manrope/latin-ext-800.css";
 import "./style.css";
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js");
+  });
+}
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />
