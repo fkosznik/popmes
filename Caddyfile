@@ -1,10 +1,34 @@
 {$DOMAIN} {
-    encode zstd gzip
-    # This host only. Do not add includeSubDomains.
-    header Strict-Transport-Security "max-age=15552000"
-    reverse_proxy frontend:80 {
-        # Caddy saw this client. Nginx keeps that address only as its own peer address
-        # and does not trust a header the visitor added.
-        header_up X-Forwarded-For {remote_host}
+    # Tailscale CGNAT and the tailnet IPv6 range. Public visitors never see login.
+    # ACME stays reachable so certificate renewal does not depend on the tailnet.
+    @outside_tailscale {
+        not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+        not path /.well-known/acme-challenge/*
+    }
+    handle @outside_tailscale {
+        respond "Forbidden" 403
+    }
+    handle {
+        encode zstd gzip
+        # This host only. Do not add includeSubDomains.
+        header Strict-Transport-Security "max-age=15552000"
+        reverse_proxy frontend:80 {
+            header_up X-Forwarded-For {remote_host}
+        }
+    }
+}
+
+# Tailscale Serve presents the tailnet name over HTTPS and forwards plain HTTP
+# from this machine. Port 80 is still public, so other clients stay blocked.
+http://vps-7b0f8a9b.tailc8f009.ts.net {
+    @tailnet remote_ip 127.0.0.1 ::1 100.64.0.0/10 fd7a:115c:a1e0::/48
+    handle @tailnet {
+        encode zstd gzip
+        reverse_proxy frontend:80 {
+            header_up X-Forwarded-For {remote_host}
+        }
+    }
+    handle {
+        respond "Forbidden" 403
     }
 }
